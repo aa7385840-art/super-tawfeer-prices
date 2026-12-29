@@ -29,26 +29,48 @@ function cloneDefaults() {
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
 
+function normalizePage(s) {
+  if (!s || !Array.isArray(s.items)) return cloneDefaults();
+  return {
+    shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : DEFAULTS.shop,
+    title: typeof s.title === 'string' && s.title.trim() ? s.title : DEFAULTS.title,
+    orientation: s.orientation === 'portrait' ? 'portrait' : 'landscape',
+    items: s.items
+      .filter(it => it && typeof it.name === 'string')
+      .map(it => ({ name: it.name, price: Number(it.price) || 0 }))
+  };
+}
+
+function newPage() {
+  return {
+    shop: DEFAULTS.shop,
+    title: 'قائمة أسعار جديدة',
+    orientation: 'landscape',
+    items: [{ name: 'صنف مثال', price: 0 }]
+  };
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return cloneDefaults();
+    if (!raw) return { pages: [cloneDefaults()], active: 0 };
     const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.items)) return cloneDefaults();
-    return {
-      shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : DEFAULTS.shop,
-      title: typeof s.title === 'string' && s.title.trim() ? s.title : DEFAULTS.title,
-      orientation: s.orientation === 'portrait' ? 'portrait' : 'landscape',
-      items: s.items
-        .filter(it => it && typeof it.name === 'string')
-        .map(it => ({ name: it.name, price: Number(it.price) || 0 }))
-    };
+    /* الشكل الجديد: صفحات متعددة */
+    if (s && Array.isArray(s.pages) && s.pages.length) {
+      const pages = s.pages.map(normalizePage);
+      const active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
+      return { pages, active };
+    }
+    /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
+    if (s && Array.isArray(s.items)) return { pages: [normalizePage(s)], active: 0 };
+    return { pages: [cloneDefaults()], active: 0 };
   } catch (e) {
-    return cloneDefaults();
+    return { pages: [cloneDefaults()], active: 0 };
   }
 }
 
 let state = loadState();
+function page() { return state.pages[state.active]; }
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
@@ -100,7 +122,7 @@ function buildTable(rows, startIndex) {
     nameSpan.textContent = item.name;
     nameSpan.addEventListener('blur', () => {
       const v = nameSpan.textContent.trim();
-      if (v) { state.items[index].name = v; } else { nameSpan.textContent = state.items[index].name; }
+      if (v) { page().items[index].name = v; } else { nameSpan.textContent = page().items[index].name; }
       saveState();
     });
     const del = document.createElement('button');
@@ -110,8 +132,8 @@ function buildTable(rows, startIndex) {
     del.title = 'مسح الصنف';
     del.setAttribute('aria-label', 'مسح ' + item.name);
     del.addEventListener('click', () => {
-      if (confirm('مسح صنف «' + state.items[index].name + '»؟')) {
-        state.items.splice(index, 1);
+      if (confirm('مسح صنف «' + page().items[index].name + '»؟')) {
+        page().items.splice(index, 1);
         saveState();
         render();
       }
@@ -130,10 +152,10 @@ function buildTable(rows, startIndex) {
     priceSpan.addEventListener('blur', () => {
       const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
       if (!isNaN(v) && v >= 0) {
-        state.items[index].price = v;
+        page().items[index].price = v;
         priceSpan.textContent = formatPrice(v);
       } else {
-        priceSpan.textContent = formatPrice(state.items[index].price);
+        priceSpan.textContent = formatPrice(page().items[index].price);
       }
       saveState();
     });
@@ -149,23 +171,44 @@ function buildTable(rows, startIndex) {
   return table;
 }
 
+const tabsEl = document.getElementById('page-tabs');
+
+function renderTabs() {
+  tabsEl.innerHTML = '';
+  state.pages.forEach((pg, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'page-tab' + (i === state.active ? ' active' : '');
+    b.textContent = 'صفحة ' + (i + 1) + ': ' + pg.title;
+    b.title = pg.title;
+    b.addEventListener('click', () => {
+      state.active = i;
+      saveState();
+      render();
+    });
+    tabsEl.appendChild(b);
+  });
+  document.getElementById('btn-delete-page').disabled = state.pages.length <= 1;
+}
+
 function render() {
-  shopEl.textContent = state.shop;
-  titleEl.textContent = state.title;
-  posterEl.classList.toggle('landscape', state.orientation === 'landscape');
-  posterEl.classList.toggle('portrait', state.orientation === 'portrait');
-  btnLandscape.classList.toggle('active', state.orientation === 'landscape');
-  btnPortrait.classList.toggle('active', state.orientation === 'portrait');
+  renderTabs();
+  shopEl.textContent = page().shop;
+  titleEl.textContent = page().title;
+  posterEl.classList.toggle('landscape', page().orientation === 'landscape');
+  posterEl.classList.toggle('portrait', page().orientation === 'portrait');
+  btnLandscape.classList.toggle('active', page().orientation === 'landscape');
+  btnPortrait.classList.toggle('active', page().orientation === 'portrait');
   document.getElementById('page-style').textContent =
-    '@page { size: A4 ' + state.orientation + '; margin: 8mm; }';
+    '@page { size: A4 ' + page().orientation + '; margin: 8mm; }';
 
   tablesEl.innerHTML = '';
-  if (state.orientation === 'landscape') {
-    const [first, second] = splitItems(state.items);
+  if (page().orientation === 'landscape') {
+    const [first, second] = splitItems(page().items);
     tablesEl.appendChild(buildTable(first, 0));
     tablesEl.appendChild(buildTable(second, first.length));
   } else {
-    tablesEl.appendChild(buildTable(state.items, 0));
+    tablesEl.appendChild(buildTable(page().items, 0));
   }
 }
 
@@ -179,17 +222,18 @@ document.addEventListener('keydown', e => {
 
 shopEl.addEventListener('blur', () => {
   const v = shopEl.textContent.trim();
-  if (v) state.shop = v; else shopEl.textContent = state.shop;
+  if (v) page().shop = v; else shopEl.textContent = page().shop;
   saveState();
 });
 titleEl.addEventListener('blur', () => {
   const v = titleEl.textContent.trim();
-  if (v) state.title = v; else titleEl.textContent = state.title;
+  if (v) page().title = v; else titleEl.textContent = page().title;
   saveState();
+  renderTabs();
 });
 
-btnLandscape.addEventListener('click', () => { state.orientation = 'landscape'; saveState(); render(); });
-btnPortrait.addEventListener('click', () => { state.orientation = 'portrait'; saveState(); render(); });
+btnLandscape.addEventListener('click', () => { page().orientation = 'landscape'; saveState(); render(); });
+btnPortrait.addEventListener('click', () => { page().orientation = 'portrait'; saveState(); render(); });
 
 document.getElementById('add-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -201,7 +245,7 @@ document.getElementById('add-form').addEventListener('submit', e => {
     alert('اكتب اسم الصنف وسعره الأول');
     return;
   }
-  state.items.push({ name, price });
+  page().items.push({ name, price });
   saveState();
   nameInput.value = '';
   priceInput.value = '';
@@ -209,9 +253,25 @@ document.getElementById('add-form').addEventListener('submit', e => {
   nameInput.focus();
 });
 
+document.getElementById('btn-add-page').addEventListener('click', () => {
+  state.pages.push(newPage());
+  state.active = state.pages.length - 1;
+  saveState();
+  render();
+});
+
+document.getElementById('btn-delete-page').addEventListener('click', () => {
+  if (state.pages.length <= 1) { alert('ما ينفعش تمسح آخر صفحة'); return; }
+  if (!confirm('مسح الصفحة المفتوحة «' + page().title + '» بكل أصنافها؟')) return;
+  state.pages.splice(state.active, 1);
+  state.active = Math.min(state.active, state.pages.length - 1);
+  saveState();
+  render();
+});
+
 document.getElementById('btn-reset').addEventListener('click', () => {
-  if (confirm('إرجاع القائمة الأصلية ومسح تعديلاتك؟')) {
-    state = cloneDefaults();
+  if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
+    state.pages[state.active] = cloneDefaults();
     saveState();
     render();
   }
@@ -265,7 +325,7 @@ function drawTable(ctx, rows, x, y, w, rowH) {
 }
 
 async function renderPosterCanvas() {
-  const landscape = state.orientation === 'landscape';
+  const landscape = page().orientation === 'landscape';
   const W = landscape ? 1754 : 1240;   /* A4 عند 150dpi */
   const H = landscape ? 1240 : 1754;
   const canvas = document.createElement('canvas');
@@ -321,10 +381,10 @@ async function renderPosterCanvas() {
       ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
     }
   }
-  fitFont(state.shop, landscape ? 82 : 86);
-  ctx.fillText(state.shop, textCx, headY + headH * 0.36);
-  fitFont(state.title, landscape ? 46 : 48);
-  ctx.fillText(state.title, textCx, headY + headH * 0.74);
+  fitFont(page().shop, landscape ? 82 : 86);
+  ctx.fillText(page().shop, textCx, headY + headH * 0.36);
+  fitFont(page().title, landscape ? 46 : 48);
+  ctx.fillText(page().title, textCx, headY + headH * 0.74);
 
   /* الجداول */
   const tablesY = headY + headH + 38;
@@ -332,7 +392,7 @@ async function renderPosterCanvas() {
   const availH = H - margin - 34 - footerH - tablesY;
 
   if (landscape) {
-    const [first, second] = splitItems(state.items);
+    const [first, second] = splitItems(page().items);
     const gap = 36;
     const tableW = (innerW - gap) / 2;
     /* كل جدول يملأ نفس الارتفاع المتاح عشان قاع الجدولين يبقى متساوي
@@ -342,9 +402,9 @@ async function renderPosterCanvas() {
     drawTable(ctx, second, innerX, tablesY, tableW,
       availH / (Math.max(second.length, 1) + 1));
   } else {
-    const rowsCount = Math.max(state.items.length, 1) + 1;
+    const rowsCount = Math.max(page().items.length, 1) + 1;
     const rowH = availH / rowsCount;
-    drawTable(ctx, state.items, innerX, tablesY, innerW, rowH);
+    drawTable(ctx, page().items, innerX, tablesY, innerW, rowH);
   }
 
   /* صلي على محمد — ثابتة */
