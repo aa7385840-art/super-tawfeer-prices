@@ -303,3 +303,76 @@ button.del, button.grip, #btn-install-close { display: block; }
   button .ic { width: 18px; height: 18px; }
 }
 @media print { button .ic { display: none; } }
+
+/* ===== تبويب «نماذج»: معرض عروض بالأبيض والأسود ===== */
+body.on-templates .toolbar,
+body.on-templates .add-form,
+body.on-templates .hint { display: none !important; }
+.poster.templates { max-width: 1100px; }
+.tables.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (min-width: 700px) {
+  .tables.templates-grid { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+}
+@media (min-width: 1000px) {
+  .tables.templates-grid { grid-template-columns: repeat(4, 1fr); }
+}
+.tpl-card {
+  margin: 0; border: 2px solid #111; background: #fff;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+button.tpl-img-btn {
+  display: block; width: 100%; min-height: 0; padding: 0;
+  border: none; border-radius: 0; box-shadow: none; background: #f4f4f4;
+  cursor: zoom-in;
+}
+button.tpl-img-btn:active { transform: none; }
+.tpl-img-btn img {
+  display: block; width: 100%; height: auto;
+  aspect-ratio: 3 / 4; object-fit: contain; background: #fff;
+}
+.tpl-actions { display: flex; gap: 8px; padding: 8px; border-top: 2px solid #111; }
+.tpl-actions button { flex: 1 1 0; min-height: 46px; font-size: 15px; }
+.tpl-loading { grid-column: 1 / -1; text-align: center; font-weight: bold; color: #444; padding: 28px 0; }
+
+/* عرض النموذج بحجم كبير */
+.tpl-lightbox {
+  position: fixed; inset: 0; z-index: 80; display: none;
+  background: rgba(0,0,0,.92);
+  flex-direction: column; align-items: center; justify-content: center;
+  padding: 14px; gap: 12px;
+}
+.tpl-lightbox.show { display: flex; }
+.tpl-lightbox img {
+  max-width: 100%; max-height: calc(100dvh - 150px);
+  width: auto; height: auto; background: #fff; border: 2px solid #fff;
+}
+.tpl-lb-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  color: #fff; font-weight: bold;
+}
+.tpl-lb-bar button { min-height: 48px; }
+.tpl-lb-prev, .tpl-lb-next { width: 52px; font-size: 26px; line-height: 1; }
+.tpl-lb-count { min-width: 110px; text-align: center; }
+button.tpl-lb-close {
+  position: absolute; top: 10px; inset-inline-end: 10px;
+  width: 48px; height: 48px; min-height: 48px; padding: 0;
+  border-radius: 50%; font-size: 26px; line-height: 1;
+}
+body.tpl-lb-open { overflow: hidden; }
+
+/* طباعة نموذج واحد على A4 */
+#print-template { display: none; }
+@media print {
+  body.printing-template > *:not(#print-template) { display: none !important; }
+  body.printing-template #print-template {
+    display: flex; align-items: flex-start; justify-content: center;
+  }
+  body.printing-template #print-template img {
+    max-width: 100%; max-height: 277mm; width: auto; height: auto;
+  }
+  .tpl-lightbox { display: none !important; }
+}

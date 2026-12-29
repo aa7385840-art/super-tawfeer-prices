@@ -71,11 +71,36 @@ function cloneShelfDefaults() {
   return JSON.parse(JSON.stringify(SHELF_DEFAULTS));
 }
 
+/* تبويب «نماذج»: 71 صورة عرض بالأبيض والأسود جاهزة للتنزيل والطباعة.
+   الصور نفسها في templates/ (مصغّرات في thumbs.js، وكل صورة كاملة في ملفها
+   templates/NN.js بتتحمّل عند الطلب بس عشان الموبايل ما يتقلش). */
+const TEMPLATES_COUNT = 71;
+const TEMPLATES_DEFAULTS = {
+  kind: 'templates',
+  shop: 'سوبر توفير',
+  title: 'نماذج',
+  orientation: 'portrait',
+  items: []
+};
+
+function cloneTemplatesDefaults() {
+  return JSON.parse(JSON.stringify(TEMPLATES_DEFAULTS));
+}
+
 function cloneDefaults() {
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
 
 function normalizePage(s) {
+  if (s && s.kind === 'templates') {
+    return {
+      kind: 'templates',
+      shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : TEMPLATES_DEFAULTS.shop,
+      title: typeof s.title === 'string' && s.title.trim() ? s.title : TEMPLATES_DEFAULTS.title,
+      orientation: 'portrait',
+      items: []
+    };
+  }
   if (!s || !Array.isArray(s.items)) return cloneDefaults();
   const shelf = s.kind === 'shelf';
   const base = shelf ? SHELF_DEFAULTS : DEFAULTS;
@@ -106,7 +131,7 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
@@ -118,16 +143,23 @@ function loadState() {
         pages.push(cloneShelfDefaults());
         shelfAdded = true;
       }
+      /* تبويب «نماذج» يظهر مرة واحدة للزوار القدام من غير ما يمس تعديلاتهم،
+         ولو مسحوه ما يرجعش تاني */
+      let templatesAdded = s.templatesAdded === true;
+      if (!templatesAdded && !pages.some(pg => pg.kind === 'templates')) {
+        pages.push(cloneTemplatesDefaults());
+        templatesAdded = true;
+      }
       const active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
-      return { pages, active, shelfAdded };
+      return { pages, active, shelfAdded, templatesAdded };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
     if (s && Array.isArray(s.items)) {
-      return { pages: [normalizePage(s), cloneShelfDefaults()], active: 0, shelfAdded: true };
+      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
     }
-    return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
   } catch (e) {
-    return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
   }
 }
 
@@ -410,6 +442,142 @@ function buildShelfCard(item, index) {
   return card;
 }
 
+
+/* ===== تبويب «نماذج»: معرض صور عروض بالأبيض والأسود ===== */
+let tplThumbsPromise = null;
+const tplFullCache = {};
+const tplFullWaiters = {};
+window.__tplFull = function (n, dataUri) {
+  tplFullCache[n] = dataUri;
+  (tplFullWaiters[n] || []).forEach(fn => fn(dataUri));
+  delete tplFullWaiters[n];
+};
+function tplPad(n) { return (n < 10 ? '0' : '') + n; }
+function loadTplThumbs() {
+  if (window.__tplThumbs) return Promise.resolve(window.__tplThumbs);
+  if (!tplThumbsPromise) {
+    tplThumbsPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = 'templates/thumbs.js';
+      sc.onload = () => resolve(window.__tplThumbs || []);
+      sc.onerror = () => { tplThumbsPromise = null; reject(new Error('thumbs')); };
+      document.head.appendChild(sc);
+    });
+  }
+  return tplThumbsPromise;
+}
+function loadTplFull(n) {
+  if (tplFullCache[n]) return Promise.resolve(tplFullCache[n]);
+  return new Promise((resolve, reject) => {
+    (tplFullWaiters[n] = tplFullWaiters[n] || []).push(resolve);
+    const sc = document.createElement('script');
+    sc.src = 'templates/' + tplPad(n) + '.js';
+    sc.onerror = () => reject(new Error('tpl ' + n));
+    document.head.appendChild(sc);
+  });
+}
+async function downloadTemplate(n, btn) {
+  const label = btn ? btn.querySelector('.btn-label') : null;
+  const old = label ? label.textContent : '';
+  if (label) label.textContent = 'بيجهّز…';
+  try {
+    const dataUri = await loadTplFull(n);
+    const blob = await (await fetch(dataUri)).blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'نموذج-سوبر-توفير-' + tplPad(n) + '.jpg';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('نزل النموذج ' + n + ' ✓');
+  } catch (e) {
+    alert('حصلت مشكلة في تنزيل النموذج، جرّب تاني');
+  }
+  if (label) label.textContent = old;
+}
+async function printTemplate(n) {
+  try {
+    const dataUri = await loadTplFull(n);
+    const box = document.getElementById('print-template');
+    const img = box.querySelector('img');
+    await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; img.src = dataUri; });
+    document.body.classList.add('printing-template');
+    const done = () => document.body.classList.remove('printing-template');
+    window.addEventListener('afterprint', done, { once: true });
+    setTimeout(done, 60000);
+    window.print();
+  } catch (e) {
+    alert('حصلت مشكلة في تجهيز الطباعة، جرّب تاني');
+  }
+}
+let tplLightboxN = null;
+function openTemplateLightbox(n) {
+  tplLightboxN = n;
+  const box = document.getElementById('tpl-lightbox');
+  const img = box.querySelector('img');
+  img.src = (window.__tplThumbs || [])[n - 1] || '';
+  box.querySelector('.tpl-lb-count').textContent = 'نموذج ' + n + ' من ' + TEMPLATES_COUNT;
+  box.classList.add('show');
+  document.body.classList.add('tpl-lb-open');
+  loadTplFull(n).then(uri => { if (tplLightboxN === n) img.src = uri; }).catch(() => {});
+}
+function closeTemplateLightbox() {
+  tplLightboxN = null;
+  document.getElementById('tpl-lightbox').classList.remove('show');
+  document.body.classList.remove('tpl-lb-open');
+}
+function buildTemplateCard(n, thumbUri) {
+  const card = document.createElement('figure');
+  card.className = 'tpl-card';
+  const imgBtn = document.createElement('button');
+  imgBtn.type = 'button';
+  imgBtn.className = 'tpl-img-btn';
+  imgBtn.setAttribute('aria-label', 'عرض النموذج ' + n + ' بحجم كبير');
+  const img = document.createElement('img');
+  img.src = thumbUri;
+  img.alt = 'نموذج عرض ' + n;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  imgBtn.appendChild(img);
+  imgBtn.addEventListener('click', () => openTemplateLightbox(n));
+  const actions = document.createElement('figcaption');
+  actions.className = 'tpl-actions no-print';
+  const dl = document.createElement('button');
+  dl.type = 'button';
+  dl.className = 'primary';
+  dl.innerHTML = '<span class="btn-label">تنزيل</span>';
+  dl.setAttribute('aria-label', 'تنزيل النموذج ' + n);
+  dl.addEventListener('click', () => downloadTemplate(n, dl));
+  const pr = document.createElement('button');
+  pr.type = 'button';
+  pr.innerHTML = '<span class="btn-label">طباعة</span>';
+  pr.setAttribute('aria-label', 'طباعة النموذج ' + n);
+  pr.addEventListener('click', () => printTemplate(n));
+  actions.appendChild(dl);
+  actions.appendChild(pr);
+  card.appendChild(imgBtn);
+  card.appendChild(actions);
+  return card;
+}
+function renderTemplates() {
+  const loading = document.createElement('p');
+  loading.className = 'tpl-loading';
+  loading.textContent = 'بيحمّل النماذج…';
+  tablesEl.appendChild(loading);
+  loadTplThumbs().then(thumbs => {
+    if (page().kind !== 'templates') return;
+    tablesEl.innerHTML = '';
+    for (let n = 1; n <= TEMPLATES_COUNT; n++) {
+      if (thumbs[n - 1]) tablesEl.appendChild(buildTemplateCard(n, thumbs[n - 1]));
+    }
+  }).catch(() => {
+    if (page().kind !== 'templates') return;
+    loading.textContent = 'ما قدرناش نحمّل النماذج، اتأكد من النت وجرّب تاني';
+  });
+}
+
 const tabsEl = document.getElementById('page-tabs');
 
 function renderTabs() {
@@ -438,10 +606,11 @@ let lastItemCount = null;
 function renderStats() {
   const bar = document.getElementById('stats-bar');
   if (!bar) return;
-  const count = page().items.length;
+  const isTpl = page().kind === 'templates';
+  const count = isTpl ? TEMPLATES_COUNT : page().items.length;
   bar.innerHTML = '';
   const a = document.createElement('span');
-  a.textContent = 'عدد الأصناف: ';
+  a.textContent = isTpl ? 'عدد النماذج: ' : 'عدد الأصناف: ';
   const num = document.createElement('span');
   num.className = 'num';
   a.appendChild(num);
@@ -470,9 +639,14 @@ function render(animate) {
     '@page { size: A4 ' + page().orientation + '; margin: 8mm; }';
 
   posterEl.classList.toggle('shelf', page().kind === 'shelf');
+  posterEl.classList.toggle('templates', page().kind === 'templates');
+  document.body.classList.toggle('on-templates', page().kind === 'templates');
   tablesEl.innerHTML = '';
   tablesEl.classList.toggle('shelf-grid', page().kind === 'shelf');
-  if (page().kind === 'shelf') {
+  tablesEl.classList.toggle('templates-grid', page().kind === 'templates');
+  if (page().kind === 'templates') {
+    renderTemplates();
+  } else if (page().kind === 'shelf') {
     if (!page().items.length) {
       const empty = document.createElement('p');
       empty.className = 'shelf-empty';
@@ -561,7 +735,8 @@ document.getElementById('btn-delete-page').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
-    state.pages[state.active] = page().kind === 'shelf' ? cloneShelfDefaults() : cloneDefaults();
+    state.pages[state.active] = page().kind === 'templates' ? cloneTemplatesDefaults()
+      : (page().kind === 'shelf' ? cloneShelfDefaults() : cloneDefaults());
     saveState();
     render();
   }
@@ -836,6 +1011,31 @@ btnDownload.addEventListener('click', async () => {
     alert('حصلت مشكلة في عمل الصورة، جرّب تاني');
   }
 });
+
+(function () {
+  const box = document.getElementById('tpl-lightbox');
+  if (!box) return;
+  box.querySelector('.tpl-lb-close').addEventListener('click', closeTemplateLightbox);
+  box.addEventListener('click', e => { if (e.target === box) closeTemplateLightbox(); });
+  box.querySelector('.tpl-lb-download').addEventListener('click', e => {
+    if (tplLightboxN) downloadTemplate(tplLightboxN, e.currentTarget);
+  });
+  box.querySelector('.tpl-lb-print').addEventListener('click', () => {
+    if (tplLightboxN) printTemplate(tplLightboxN);
+  });
+  box.querySelector('.tpl-lb-prev').addEventListener('click', () => {
+    if (tplLightboxN) openTemplateLightbox(tplLightboxN > 1 ? tplLightboxN - 1 : TEMPLATES_COUNT);
+  });
+  box.querySelector('.tpl-lb-next').addEventListener('click', () => {
+    if (tplLightboxN) openTemplateLightbox(tplLightboxN < TEMPLATES_COUNT ? tplLightboxN + 1 : 1);
+  });
+  document.addEventListener('keydown', e => {
+    if (!tplLightboxN) return;
+    if (e.key === 'Escape') closeTemplateLightbox();
+    if (e.key === 'ArrowLeft') openTemplateLightbox(tplLightboxN < TEMPLATES_COUNT ? tplLightboxN + 1 : 1);
+    if (e.key === 'ArrowRight') openTemplateLightbox(tplLightboxN > 1 ? tplLightboxN - 1 : TEMPLATES_COUNT);
+  });
+})();
 
 render(true);
 
