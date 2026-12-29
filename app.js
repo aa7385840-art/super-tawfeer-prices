@@ -151,17 +151,36 @@ function cloneOffersDefaults() {
   return JSON.parse(JSON.stringify(OFFERS_DEFAULTS));
 }
 
-/* تبويب «نماذج»: 71 صورة عرض بالأبيض والأسود جاهزة للتنزيل والطباعة.
-   الصور نفسها في templates/ (مصغّرات في thumbs.js، وكل صورة كاملة في ملفها
-   templates/NN.js بتتحمّل عند الطلب بس عشان الموبايل ما يتقلش). */
+/* تبويب «نماذج»: صور عروض بالأبيض والأسود قابلة للتعديل (حذف/إضافة من
+   الجهاز/ترتيب/تنزيل/طباعة)، وكل زائر نسخته على جهازه.
+   الصور الأصلية 71 في templates/ (مصغّرات في thumbs.js، وكل صورة كاملة في
+   ملفها templates/NN.js بتتحمّل عند الطلب بس عشان الموبايل ما يتقلش)،
+   وبتتخزن في الحالة كـ {n: رقمها}. الصور اللي يضيفها الزائر بتتحول أبيض
+   وأسود وبتتخزن مضغوطة كـ {src, thumb} في localStorage على جهازه بس. */
 const TEMPLATES_COUNT = 71;
+function defaultTplImages() {
+  const arr = [];
+  for (let n = 1; n <= TEMPLATES_COUNT; n++) arr.push({ n });
+  return arr;
+}
 const TEMPLATES_DEFAULTS = {
   kind: 'templates',
   shop: 'سوبر توفير',
   title: 'نماذج',
   orientation: 'portrait',
-  items: []
+  items: [],
+  images: defaultTplImages()
 };
+
+function normalizeTplImages(images) {
+  if (!Array.isArray(images)) return defaultTplImages();
+  return images.filter(e => e && (
+    (Number.isInteger(e.n) && e.n >= 1 && e.n <= TEMPLATES_COUNT) ||
+    (typeof e.src === 'string' && e.src.indexOf('data:image/') === 0)
+  )).map(e => Number.isInteger(e.n)
+    ? { n: e.n }
+    : { src: e.src, thumb: (typeof e.thumb === 'string' && e.thumb.indexOf('data:image/') === 0) ? e.thumb : e.src });
+}
 
 function cloneTemplatesDefaults() {
   return JSON.parse(JSON.stringify(TEMPLATES_DEFAULTS));
@@ -178,7 +197,10 @@ function normalizePage(s) {
       shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : TEMPLATES_DEFAULTS.shop,
       title: typeof s.title === 'string' && s.title.trim() ? s.title : TEMPLATES_DEFAULTS.title,
       orientation: 'portrait',
-      items: []
+      items: [],
+      /* تعديلات الصور (حذف/إضافة/ترتيب) بتتحفظ؛ الزائر القديم اللي ما عندوش
+         images بيبدأ بالـ71 الأصلية من غير ما يخسر حاجة */
+      images: normalizeTplImages(s.images)
     };
   }
   if (!s || !Array.isArray(s.items)) return cloneDefaults();
@@ -262,7 +284,8 @@ let state = loadState();
 function page() { return state.pages[state.active]; }
 
 function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; }
+  catch (e) { return false; }
 }
 
 const posterEl = document.getElementById('poster');
@@ -314,10 +337,10 @@ function toast(msg) {
 }
 
 /* سحب بمقبض ⋮⋮ بس، عشان التعديل باللمس والتمرير ما يتكسروش (فكرة dnd kit) */
-function attachDrag(handle, sourceEl, index) {
+function attachDrag(handle, sourceEl, index, list) {
   handle.addEventListener('pointerdown', e => {
     e.preventDefault();
-    const items = page().items;
+    const items = list || page().items;
     let targetIndex = null, targetEl = null;
     sourceEl.classList.add('dragging');
     try { handle.setPointerCapture(e.pointerId); } catch (err) {}
@@ -340,7 +363,7 @@ function attachDrag(handle, sourceEl, index) {
         items.splice(targetIndex, 0, moved);
         saveState();
         render();
-        toast('اتغيّر ترتيب الأصناف ✓');
+        toast(list ? 'اتغيّر ترتيب الصور ✓' : 'اتغيّر ترتيب الأصناف ✓');
       }
     }
     handle.addEventListener('pointermove', move);
@@ -351,7 +374,7 @@ function attachDrag(handle, sourceEl, index) {
   handle.addEventListener('keydown', e => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    const items = page().items;
+    const items = list || page().items;
     const to = index + (e.key === 'ArrowUp' ? -1 : 1);
     if (to < 0 || to >= items.length) return;
     const moved = items.splice(index, 1)[0];
@@ -363,14 +386,14 @@ function attachDrag(handle, sourceEl, index) {
   });
 }
 
-function makeGrip(sourceEl, index, name) {
+function makeGrip(sourceEl, index, name, list) {
   const grip = document.createElement('button');
   grip.type = 'button';
   grip.className = 'grip no-print';
   grip.textContent = '⋮⋮';
-  grip.title = 'اسحب لترتيب الصنف';
+  grip.title = list ? 'اسحب لترتيب الصورة' : 'اسحب لترتيب الصنف';
   grip.setAttribute('aria-label', 'ترتيب ' + name + ' — اسحب أو استخدم الأسهم');
-  attachDrag(grip, sourceEl, index);
+  attachDrag(grip, sourceEl, index, list);
   return grip;
 }
 
@@ -573,7 +596,10 @@ function buildShelfCard(item, index) {
 }
 
 
-/* ===== تبويب «نماذج»: معرض صور عروض بالأبيض والأسود ===== */
+/* ===== تبويب «نماذج»: معرض صور عروض بالأبيض والأسود قابل للتعديل =====
+   كل صورة ليها أزرار باينة: تنزيل، طباعة، حذف، تقديم/تأخير، ومقبض سحب
+   للترتيب. وفوق المعرض زر «إضافة صورة من الجهاز» وزر إرجاع الأصلية.
+   التعديلات بتتحفظ في localStorage على جهاز الزائر بس. */
 let tplThumbsPromise = null;
 const tplFullCache = {};
 const tplFullWaiters = {};
@@ -606,30 +632,34 @@ function loadTplFull(n) {
     document.head.appendChild(sc);
   });
 }
-async function downloadTemplate(n, btn) {
+/* الصورة الكاملة لأي عنصر: أصلية بتتحمّل من ملفها، ومضافة جاهزة عندنا */
+function tplFullUri(entry) {
+  return entry.src ? Promise.resolve(entry.src) : loadTplFull(entry.n);
+}
+async function downloadTemplate(entry, btn, pos) {
   const label = btn ? btn.querySelector('.btn-label') : null;
   const old = label ? label.textContent : '';
   if (label) label.textContent = 'بيجهّز…';
   try {
-    const dataUri = await loadTplFull(n);
+    const dataUri = await tplFullUri(entry);
     const blob = await (await fetch(dataUri)).blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'نموذج-سوبر-توفير-' + tplPad(n) + '.jpg';
+    a.download = 'نموذج-سوبر-توفير-' + (entry.n ? tplPad(entry.n) : (pos + 1)) + '.jpg';
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast('نزل النموذج ' + n + ' ✓');
+    toast('نزلت الصورة ✓');
   } catch (e) {
-    alert('حصلت مشكلة في تنزيل النموذج، جرّب تاني');
+    alert('حصلت مشكلة في تنزيل الصورة، جرّب تاني');
   }
   if (label) label.textContent = old;
 }
-async function printTemplate(n) {
+async function printTemplate(entry) {
   try {
-    const dataUri = await loadTplFull(n);
+    const dataUri = await tplFullUri(entry);
     const box = document.getElementById('print-template');
     const img = box.querySelector('img');
     await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; img.src = dataUri; });
@@ -642,73 +672,249 @@ async function printTemplate(n) {
     alert('حصلت مشكلة في تجهيز الطباعة، جرّب تاني');
   }
 }
-let tplLightboxN = null;
-function openTemplateLightbox(n) {
-  tplLightboxN = n;
+/* العرض الكبير بيتنقل بترتيب الصور الحالي بعد التعديل */
+let tplLightboxIndex = null;
+function openTemplateLightbox(index) {
+  const images = page().images || [];
+  if (!images.length) return;
+  tplLightboxIndex = ((index % images.length) + images.length) % images.length;
+  const entry = images[tplLightboxIndex];
   const box = document.getElementById('tpl-lightbox');
   const img = box.querySelector('img');
-  img.src = (window.__tplThumbs || [])[n - 1] || '';
-  box.querySelector('.tpl-lb-count').textContent = 'نموذج ' + n + ' من ' + TEMPLATES_COUNT;
+  img.src = entry.thumb || (window.__tplThumbs || [])[entry.n - 1] || entry.src || '';
+  box.querySelector('.tpl-lb-count').textContent =
+    'صورة ' + (tplLightboxIndex + 1) + ' من ' + images.length;
   box.classList.add('show');
   document.body.classList.add('tpl-lb-open');
-  loadTplFull(n).then(uri => { if (tplLightboxN === n) img.src = uri; }).catch(() => {});
+  const at = tplLightboxIndex;
+  tplFullUri(entry).then(uri => { if (tplLightboxIndex === at) img.src = uri; }).catch(() => {});
 }
 function closeTemplateLightbox() {
-  tplLightboxN = null;
+  tplLightboxIndex = null;
   document.getElementById('tpl-lightbox').classList.remove('show');
   document.body.classList.remove('tpl-lb-open');
 }
-function buildTemplateCard(n, thumbUri) {
+function moveTemplate(index, delta) {
+  const images = page().images;
+  const to = index + delta;
+  if (to < 0 || to >= images.length) return;
+  const moved = images.splice(index, 1)[0];
+  images.splice(to, 0, moved);
+  saveState();
+  render();
+  const card = document.querySelector('[data-drag-index="' + to + '"]');
+  if (card) card.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+  toast('اتغيّر ترتيب الصور ✓');
+}
+function buildTemplateCard(entry, index, thumbUri) {
+  const total = page().images.length;
   const card = document.createElement('figure');
   card.className = 'tpl-card';
+  card.setAttribute('data-drag-index', index);
   const imgBtn = document.createElement('button');
   imgBtn.type = 'button';
   imgBtn.className = 'tpl-img-btn';
-  imgBtn.setAttribute('aria-label', 'عرض النموذج ' + n + ' بحجم كبير');
+  imgBtn.setAttribute('aria-label', 'عرض الصورة ' + (index + 1) + ' بحجم كبير');
   const img = document.createElement('img');
   img.src = thumbUri;
-  img.alt = 'نموذج عرض ' + n;
+  img.alt = 'نموذج عرض ' + (index + 1);
   img.loading = 'lazy';
   img.decoding = 'async';
   imgBtn.appendChild(img);
-  imgBtn.addEventListener('click', () => openTemplateLightbox(n));
+  imgBtn.addEventListener('click', () => openTemplateLightbox(index));
+  card.appendChild(imgBtn);
+  card.appendChild(makeGrip(card, index, 'الصورة ' + (index + 1), page().images));
+
   const actions = document.createElement('figcaption');
   actions.className = 'tpl-actions no-print';
   const dl = document.createElement('button');
   dl.type = 'button';
   dl.className = 'primary';
   dl.innerHTML = '<span class="btn-label">تنزيل</span>';
-  dl.setAttribute('aria-label', 'تنزيل النموذج ' + n);
-  dl.addEventListener('click', () => downloadTemplate(n, dl));
+  dl.setAttribute('aria-label', 'تنزيل الصورة ' + (index + 1));
+  dl.addEventListener('click', () => downloadTemplate(entry, dl, index));
   const pr = document.createElement('button');
   pr.type = 'button';
   pr.innerHTML = '<span class="btn-label">طباعة</span>';
-  pr.setAttribute('aria-label', 'طباعة النموذج ' + n);
-  pr.addEventListener('click', () => printTemplate(n));
+  pr.setAttribute('aria-label', 'طباعة الصورة ' + (index + 1));
+  pr.addEventListener('click', () => printTemplate(entry));
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'tpl-del';
+  del.innerHTML = '<span class="btn-label">حذف</span>';
+  del.setAttribute('aria-label', 'حذف الصورة ' + (index + 1));
+  del.addEventListener('click', () => {
+    if (!confirm('حذف الصورة دي من النماذج؟')) return;
+    page().images.splice(index, 1);
+    saveState();
+    render();
+    toast('اتحذفت الصورة');
+  });
   actions.appendChild(dl);
   actions.appendChild(pr);
-  card.appendChild(imgBtn);
+  actions.appendChild(del);
   card.appendChild(actions);
+
+  const order = document.createElement('div');
+  order.className = 'tpl-order no-print';
+  const fwd = document.createElement('button');
+  fwd.type = 'button';
+  fwd.textContent = 'تقديم';
+  fwd.disabled = index === 0;
+  fwd.setAttribute('aria-label', 'تقديم الصورة ' + (index + 1));
+  fwd.addEventListener('click', () => moveTemplate(index, -1));
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.textContent = 'تأخير';
+  back.disabled = index === total - 1;
+  back.setAttribute('aria-label', 'تأخير الصورة ' + (index + 1));
+  back.addEventListener('click', () => moveTemplate(index, 1));
+  order.appendChild(fwd);
+  order.appendChild(back);
+  card.appendChild(order);
   return card;
 }
+/* إضافة صورة من الجهاز: تتحول أبيض وأسود وتتضغط عشان تتخزن على الجهاز */
+function fileToTplEntry(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        function render(maxDim, quality) {
+          const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h);
+          const px = data.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const g = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+            px[i] = px[i + 1] = px[i + 2] = g;
+          }
+          ctx.putImageData(data, 0, 0);
+          return c.toDataURL('image/jpeg', quality);
+        }
+        resolve({ src: render(1200, 0.82), thumb: render(360, 0.7) });
+      } catch (e) { reject(e); }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+async function addTemplateFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f => f.type.indexOf('image/') === 0);
+  if (!files.length) return;
+  let added = 0;
+  for (const file of files) {
+    try {
+      const entry = await fileToTplEntry(file);
+      page().images.push(entry);
+      if (!saveState()) {
+        page().images.pop();
+        saveState();
+        alert('مساحة الحفظ على الجهاز خلصت، امسح صور مضافة قبل كده وجرّب تاني');
+        break;
+      }
+      added++;
+    } catch (e) { /* صورة بايظة تتخطى */ }
+  }
+  if (added) {
+    render();
+    const first = document.querySelector('[data-drag-index="' + (page().images.length - added) + '"]');
+    if (first) first.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+    toast(added === 1 ? 'اتضافت الصورة ✓' : 'اتضاف ' + added + ' صور ✓');
+  } else {
+    alert('ما قدرناش نقرا الصورة دي، جرّب صورة تانية');
+  }
+}
+function buildTemplateControls() {
+  const bar = document.createElement('div');
+  bar.className = 'tpl-controls no-print';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'primary';
+  add.innerHTML = '<span class="btn-label">+ إضافة صورة من الجهاز</span>';
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.multiple = true;
+  input.className = 'tpl-file-input';
+  input.setAttribute('aria-label', 'اختيار صور لإضافتها للنماذج');
+  add.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { addTemplateFiles(input.files); input.value = ''; });
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.innerHTML = '<span class="btn-label">إرجاع النماذج الأصلية</span>';
+  reset.addEventListener('click', () => {
+    if (!confirm('إرجاع النماذج الأصلية ومسح تعديلات الصور؟')) return;
+    page().images = defaultTplImages();
+    saveState();
+    render();
+    toast('رجعت النماذج الأصلية ✓');
+  });
+  const hint = document.createElement('p');
+  hint.className = 'tpl-hint';
+  hint.textContent = 'كل صورة تقدر تنزّلها أو تطبعها أو تحذفها أو تقدّمها وتأخّرها، واسحب ⋮⋮ لترتيبها. الصور اللي تضيفها بتتحول أبيض وأسود وبتتحفظ على جهازك أنت بس.';
+  bar.appendChild(add);
+  bar.appendChild(reset);
+  bar.appendChild(input);
+  bar.appendChild(hint);
+  return bar;
+}
 function renderTemplates() {
+  tablesEl.appendChild(buildTemplateControls());
+  const images = page().images || [];
+  if (!images.length) {
+    const empty = document.createElement('p');
+    empty.className = 'tpl-loading';
+    empty.textContent = 'لا توجد صور — ضيف صورة من الجهاز أو ارجع للنماذج الأصلية';
+    tablesEl.appendChild(empty);
+    return;
+  }
+  const needsThumbs = images.some(e => e.n && !e.thumb);
+  if (!needsThumbs || window.__tplThumbs) {
+    paintTemplateCards(window.__tplThumbs || []);
+    return;
+  }
   const loading = document.createElement('p');
   loading.className = 'tpl-loading';
   loading.textContent = 'بيحمّل النماذج…';
   tablesEl.appendChild(loading);
   loadTplThumbs().then(thumbs => {
     if (page().kind !== 'templates') return;
-    tablesEl.innerHTML = '';
-    for (let n = 1; n <= TEMPLATES_COUNT; n++) {
-      if (thumbs[n - 1]) tablesEl.appendChild(buildTemplateCard(n, thumbs[n - 1]));
-    }
+    loading.remove();
+    paintTemplateCards(thumbs);
   }).catch(() => {
     if (page().kind !== 'templates') return;
     loading.textContent = 'ما قدرناش نحمّل النماذج، اتأكد من النت وجرّب تاني';
   });
 }
+function paintTemplateCards(thumbs) {
+  (page().images || []).forEach((entry, index) => {
+    const thumb = entry.thumb || thumbs[entry.n - 1] || entry.src;
+    if (thumb) tablesEl.appendChild(buildTemplateCard(entry, index, thumb));
+  });
+}
 
 const tabsEl = document.getElementById('page-tabs');
+
+/* اسم قصير واضح للتبويب: العناوين الافتراضية الطويلة بتتختصر، وأي عنوان
+   يكتبه المستخدم بيظهر زي ما هو (وبيتقص بصريًا لو طويل أوي) */
+function tabLabel(pg) {
+  if (pg.kind === 'shelf') return 'أسعار الأرفف';
+  if (pg.kind === 'offers') return 'عروض';
+  if (pg.kind === 'templates') return 'نماذج';
+  if (pg.title === DEFAULTS.title) return 'الأسعار';
+  if (pg.title === 'قائمة أسعار جديدة') return 'قائمة جديدة';
+  return pg.title;
+}
 
 function renderTabs() {
   tabsEl.innerHTML = '';
@@ -718,8 +924,9 @@ function renderTabs() {
     b.className = 'page-tab' + (i === state.active ? ' active' : '');
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', i === state.active ? 'true' : 'false');
-    b.textContent = 'صفحة ' + (i + 1) + ': ' + pg.title;
+    b.textContent = tabLabel(pg);
     b.title = pg.title;
+    b.setAttribute('aria-label', 'صفحة ' + (i + 1) + ': ' + pg.title);
     b.addEventListener('click', () => {
       if (state.active === i) return;
       state.active = i;
@@ -737,7 +944,7 @@ function renderStats() {
   const bar = document.getElementById('stats-bar');
   if (!bar) return;
   const isTpl = page().kind === 'templates';
-  const count = isTpl ? TEMPLATES_COUNT : page().items.length;
+  const count = isTpl ? (page().images || []).length : page().items.length;
   bar.innerHTML = '';
   const a = document.createElement('span');
   a.textContent = isTpl ? 'عدد النماذج: ' : 'عدد الأصناف: ';
@@ -1191,22 +1398,22 @@ btnDownload.addEventListener('click', async () => {
   box.querySelector('.tpl-lb-close').addEventListener('click', closeTemplateLightbox);
   box.addEventListener('click', e => { if (e.target === box) closeTemplateLightbox(); });
   box.querySelector('.tpl-lb-download').addEventListener('click', e => {
-    if (tplLightboxN) downloadTemplate(tplLightboxN, e.currentTarget);
+    if (tplLightboxIndex !== null) downloadTemplate(page().images[tplLightboxIndex], e.currentTarget, tplLightboxIndex);
   });
   box.querySelector('.tpl-lb-print').addEventListener('click', () => {
-    if (tplLightboxN) printTemplate(tplLightboxN);
+    if (tplLightboxIndex !== null) printTemplate(page().images[tplLightboxIndex]);
   });
   box.querySelector('.tpl-lb-prev').addEventListener('click', () => {
-    if (tplLightboxN) openTemplateLightbox(tplLightboxN > 1 ? tplLightboxN - 1 : TEMPLATES_COUNT);
+    if (tplLightboxIndex !== null) openTemplateLightbox(tplLightboxIndex - 1);
   });
   box.querySelector('.tpl-lb-next').addEventListener('click', () => {
-    if (tplLightboxN) openTemplateLightbox(tplLightboxN < TEMPLATES_COUNT ? tplLightboxN + 1 : 1);
+    if (tplLightboxIndex !== null) openTemplateLightbox(tplLightboxIndex + 1);
   });
   document.addEventListener('keydown', e => {
-    if (!tplLightboxN) return;
+    if (tplLightboxIndex === null) return;
     if (e.key === 'Escape') closeTemplateLightbox();
-    if (e.key === 'ArrowLeft') openTemplateLightbox(tplLightboxN < TEMPLATES_COUNT ? tplLightboxN + 1 : 1);
-    if (e.key === 'ArrowRight') openTemplateLightbox(tplLightboxN > 1 ? tplLightboxN - 1 : TEMPLATES_COUNT);
+    if (e.key === 'ArrowLeft') openTemplateLightbox(tplLightboxIndex + 1);
+    if (e.key === 'ArrowRight') openTemplateLightbox(tplLightboxIndex - 1);
   });
 })();
 
