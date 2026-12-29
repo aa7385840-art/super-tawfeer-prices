@@ -71,6 +71,86 @@ function cloneShelfDefaults() {
   return JSON.parse(JSON.stringify(SHELF_DEFAULTS));
 }
 
+/* صفحة «عروض»: أصناف وأسعار من صور العروض، قابلة للتعديل زي باقي الصفحات.
+   oldPrice هو السعر قبل الخصم وبيظهر مشطوب جنب كلمة «بدل»، وقابل للتعديل
+   أو المسح بالدوس عليه، وممكن يتضاف لأي صنف من زر «+ بدل» أو من نموذج الإضافة. */
+const OFFERS_DEFAULTS = {
+  kind: 'offers',
+  shop: 'سوبر توفير',
+  title: 'عروض',
+  orientation: 'portrait',
+  items: [
+    { name: '5 أكياس أرز خيرها (الكيس كيلو)', price: 130 },
+    { name: 'كيلو أرز خيرها', price: 26 },
+    { name: 'سكر خيرها كيلو', price: 25 },
+    { name: 'كيلو بانية مزايا', price: 80 },
+    { name: 'عرض كيسي أجنحة دجاج ميزة حار وبارد', price: 160 },
+    { name: 'كيلو كفتة التميز', price: 65 },
+    { name: 'كيلو برجر التميز', price: 65 },
+    { name: 'دقيق الضحى 1 كجم', price: 35 },
+    { name: 'زبدة فيرن كيلو', price: 255 },
+    { name: 'زبدة كوستا كيلو', price: 140 },
+    { name: 'زبدة صني كيلو', price: 175 },
+    { name: 'كيلو دقيق الكوثر', price: 25 },
+    { name: 'كيلو شيش طاووق طازة', price: 120 },
+    { name: 'كيلو دقيق حبوبة', price: 27 },
+    { name: 'بط العابد كيلو (سليم/وراك/صدور)', price: 120 },
+    { name: 'كيلو أجنحة دجاج طازجة', price: 45 },
+    { name: 'طبق بانية بلدي طازة', price: 170 },
+    { name: 'طبق شاورما فراخ طازة', price: 90 },
+    { name: 'ممبار محشي (طبق)', price: 75 },
+    { name: 'كفتة شوي (طبق)', price: 75 },
+    { name: 'كفتة داود باشا (طبق)', price: 75 },
+    { name: 'كبيبة لحمة (طبق)', price: 75 },
+    { name: 'برجر لحمة 8 قطع (طبق)', price: 75 },
+    { name: 'كيلو كبد وقوانص', price: 70, oldPrice: 100 },
+    { name: 'ماكس تيلا كيلو', price: 135 },
+    { name: 'نصف كيلو لحمة مكعبات', price: 110, oldPrice: 150 },
+    { name: 'طبق وراك فراخ طازة', price: 70 },
+    { name: 'عسل نحل وزارة الزراعة علبتين 2 كجم', price: 110 },
+    { name: 'كيس بطاطس 2.5 كجم فرزة تانية', price: 95 },
+    { name: 'كيلو مكرونة خيرها', price: 26 },
+    { name: 'جبنة جبنتي علبتين 500 جم', price: 60 },
+    { name: 'سمنة كريستال/جنة 5 كجم', price: 480 },
+    { name: 'كيلو مكرونة لمتنا', price: 30 },
+    { name: 'كيلو مكرونة بساطة', price: 30 },
+    { name: 'سمنة روابي 5 كجم', price: 480 },
+    { name: 'كيلو مايونيز كرمانة', price: 55 },
+    { name: 'كيلو دقيق أبيض فاخر', price: 25 },
+    { name: 'برطمانا صلصة صالح/كرمانة', price: 50 },
+    { name: 'كيلو كاتشب كرمانة حار وبارد', price: 35 },
+    { name: 'زيت سهر عبوتين 700 جم', price: 120, oldPrice: 140 },
+    { name: 'صلصة هارفست برطمانين', price: 60, oldPrice: 68 },
+    { name: '5 أكياس سكر خيرها', price: 125 },
+    { name: 'ورق عنب أوليفيتا 450 جم', price: 45, oldPrice: 55 },
+    { name: 'حليب فرست فارم 4 أكياس', price: 70, oldPrice: 80 },
+    { name: 'مربى كارما تين وفراولة', price: 100, oldPrice: 140 },
+    { name: 'كيلو طحينة سمسم', price: 165 },
+    { name: 'فيناستيلا شوكولاتة', price: 75, oldPrice: 120 },
+    { name: 'عرض كيسي جناح الوادي', price: 150, oldPrice: 180 },
+    { name: 'كيلو سكر الرواد', price: 29, oldPrice: 30 },
+    { name: 'زيت قلية/هدية 5 لتر', price: 420 },
+    { name: 'علبة سمنة حبوبة', price: 75, oldPrice: 90 },
+    { name: 'صفيحة صلصة كرمانة 3 كجم', price: 125 },
+    { name: 'زيت حلوة خليط 3 لتر', price: 210 },
+    { name: 'شكارة أرز حبوبة 25 كجم', price: 625 },
+    { name: 'كيلو سجق ضاني طازج', price: 130 },
+    { name: 'زجاجة خل الرواد', price: 10 },
+    { name: 'طبق شاورما لحمة ربع كيلو', price: 95 },
+    { name: 'طبق بوفتيك لحمة ربع كيلو', price: 95 },
+    { name: '400 جم كبدة بقري', price: 95, oldPrice: 110 },
+    { name: 'طبق برجر سادة/جبنة كيلو', price: 120 },
+    { name: 'نصف كيلو مفروم', price: 120, oldPrice: 150 },
+    { name: '400 جم لحمة قطع', price: 120, oldPrice: 150 },
+    { name: 'نصف كيلو طرب ضاني', price: 140 },
+    { name: 'كيلو عجينة كفتة شوي', price: 180 }
+  ]
+};
+
+function cloneOffersDefaults() {
+  return JSON.parse(JSON.stringify(OFFERS_DEFAULTS));
+}
+
 /* تبويب «نماذج»: 71 صورة عرض بالأبيض والأسود جاهزة للتنزيل والطباعة.
    الصور نفسها في templates/ (مصغّرات في thumbs.js، وكل صورة كاملة في ملفها
    templates/NN.js بتتحمّل عند الطلب بس عشان الموبايل ما يتقلش). */
@@ -103,18 +183,24 @@ function normalizePage(s) {
   }
   if (!s || !Array.isArray(s.items)) return cloneDefaults();
   const shelf = s.kind === 'shelf';
-  const base = shelf ? SHELF_DEFAULTS : DEFAULTS;
+  const offers = s.kind === 'offers';
+  const base = shelf ? SHELF_DEFAULTS : (offers ? OFFERS_DEFAULTS : DEFAULTS);
   return {
-    kind: shelf ? 'shelf' : 'list',
+    kind: shelf ? 'shelf' : (offers ? 'offers' : 'list'),
     shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : base.shop,
     title: typeof s.title === 'string' && s.title.trim() ? s.title : base.title,
     orientation: s.orientation === 'portrait' ? 'portrait' : (shelf && s.orientation !== 'landscape' ? 'portrait' : 'landscape'),
     items: s.items
       .filter(it => it && typeof it.name === 'string')
-      .map(it => ({
-        name: it.name,
-        price: (it.price === null || it.price === '' || it.price === undefined) ? null : (Number(it.price) || 0)
-      }))
+      .map(it => {
+        const item = {
+          name: it.name,
+          price: (it.price === null || it.price === '' || it.price === undefined) ? null : (Number(it.price) || 0)
+        };
+        const old = Number(it.oldPrice);
+        if (it.oldPrice !== null && it.oldPrice !== '' && it.oldPrice !== undefined && !isNaN(old) && old > 0) item.oldPrice = old;
+        return item;
+      })
   };
 }
 
@@ -131,7 +217,7 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
@@ -150,16 +236,25 @@ function loadState() {
         pages.push(cloneTemplatesDefaults());
         templatesAdded = true;
       }
+      /* صفحة «عروض» تظهر مرة واحدة للزوار القدام من غير ما تمس تعديلاتهم،
+         ولو مسحوها ما ترجعش تاني */
+      let offersAdded = s.offersAdded === true;
+      if (!offersAdded && !pages.some(pg => pg.kind === 'offers')) {
+        const tplAt = pages.findIndex(pg => pg.kind === 'templates');
+        if (tplAt >= 0) pages.splice(tplAt, 0, cloneOffersDefaults());
+        else pages.push(cloneOffersDefaults());
+        offersAdded = true;
+      }
       const active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
-      return { pages, active, shelfAdded, templatesAdded };
+      return { pages, active, shelfAdded, offersAdded, templatesAdded };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
     if (s && Array.isArray(s.items)) {
-      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
+      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
     }
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
   } catch (e) {
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, templatesAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
   }
 }
 
@@ -362,6 +457,41 @@ function buildTable(rows, startIndex) {
     });
     tdPrice.appendChild(priceSpan);
     tdPrice.appendChild(document.createTextNode(' ج.م'));
+    if (item.oldPrice) {
+      /* السعر قبل الخصم: «بدل» وبعده الرقم مشطوب، والدوس عليه يعدّله ومسحه يشيله */
+      tdPrice.appendChild(document.createTextNode(' بدل '));
+      const oldSpan = document.createElement('span');
+      oldSpan.className = 'old-price';
+      oldSpan.contentEditable = 'true';
+      oldSpan.spellcheck = false;
+      oldSpan.title = 'السعر قبل الخصم — دوس للتعديل، وامسحه عشان يتشال';
+      oldSpan.setAttribute('inputmode', 'decimal');
+      oldSpan.textContent = formatPrice(item.oldPrice);
+      oldSpan.addEventListener('blur', () => {
+        const v = parseFloat(oldSpan.textContent.replace(/[^\d.]/g, ''));
+        if (!isNaN(v) && v > 0) page().items[index].oldPrice = v;
+        else delete page().items[index].oldPrice;
+        saveState();
+        render();
+      });
+      tdPrice.appendChild(oldSpan);
+    } else if (page().kind === 'offers') {
+      const addOld = document.createElement('button');
+      addOld.type = 'button';
+      addOld.className = 'add-old no-print';
+      addOld.textContent = '+ بدل';
+      addOld.title = 'إضافة سعر قبل الخصم';
+      addOld.setAttribute('aria-label', 'إضافة سعر قبل الخصم لـ' + item.name);
+      addOld.addEventListener('click', () => {
+        const v = parseFloat((prompt('السعر قبل الخصم لـ«' + page().items[index].name + '»؟') || '').replace(/[^\d.]/g, ''));
+        if (!isNaN(v) && v > 0) {
+          page().items[index].oldPrice = v;
+          saveState();
+          render();
+        }
+      });
+      tdPrice.appendChild(addOld);
+    }
 
     tr.appendChild(tdName);
     tr.appendChild(tdPrice);
@@ -641,6 +771,8 @@ function render(animate) {
   posterEl.classList.toggle('shelf', page().kind === 'shelf');
   posterEl.classList.toggle('templates', page().kind === 'templates');
   document.body.classList.toggle('on-templates', page().kind === 'templates');
+  document.body.classList.toggle('on-shelf', page().kind === 'shelf');
+  posterEl.classList.toggle('offers', page().kind === 'offers');
   tablesEl.innerHTML = '';
   tablesEl.classList.toggle('shelf-grid', page().kind === 'shelf');
   tablesEl.classList.toggle('templates-grid', page().kind === 'templates');
@@ -696,16 +828,21 @@ document.getElementById('add-form').addEventListener('submit', e => {
   e.preventDefault();
   const nameInput = document.getElementById('new-name');
   const priceInput = document.getElementById('new-price');
+  const oldPriceInput = document.getElementById('new-old-price');
   const name = nameInput.value.trim();
   const price = priceInput.value.trim() === '' ? null : parseFloat(priceInput.value);
-  if (!name || (price !== null && (isNaN(price) || price < 0))) {
-    alert('اكتب اسم الصنف الأول، والسعر ممكن تسيبه فاضي');
+  const oldPrice = (!oldPriceInput || oldPriceInput.value.trim() === '') ? null : parseFloat(oldPriceInput.value);
+  if (!name || (price !== null && (isNaN(price) || price < 0)) || (oldPrice !== null && (isNaN(oldPrice) || oldPrice <= 0))) {
+    alert('اكتب اسم الصنف الأول، والسعر والسعر قبل الخصم ممكن تسيبهم فاضيين');
     return;
   }
-  page().items.push({ name, price });
+  const newItem = { name, price };
+  if (oldPrice !== null) newItem.oldPrice = oldPrice;
+  page().items.push(newItem);
   saveState();
   nameInput.value = '';
   priceInput.value = '';
+  if (oldPriceInput) oldPriceInput.value = '';
   render();
   const added = document.querySelector('[data-drag-index="' + (page().items.length - 1) + '"]');
   if (added && !reducedMotion) {
@@ -736,7 +873,8 @@ document.getElementById('btn-delete-page').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
     state.pages[state.active] = page().kind === 'templates' ? cloneTemplatesDefaults()
-      : (page().kind === 'shelf' ? cloneShelfDefaults() : cloneDefaults());
+      : (page().kind === 'shelf' ? cloneShelfDefaults()
+        : (page().kind === 'offers' ? cloneOffersDefaults() : cloneDefaults()));
     saveState();
     render();
   }
@@ -757,7 +895,12 @@ function drawTable(ctx, rows, x, y, w, rowH) {
   ctx.strokeStyle = '#111';
 
   const allRows = [{ name: 'الصنف', price: 'السعر', head: true }].concat(
-    rows.length ? rows.map(it => ({ name: it.name, price: formatPrice(it.price) + ' ج.م' }))
+    rows.length ? rows.map(it => ({
+                    name: it.name,
+                    price: formatPrice(it.price) + ' ج.م' + (it.oldPrice ? ' بدل ' + formatPrice(it.oldPrice) : ''),
+                    oldText: it.oldPrice ? formatPrice(it.oldPrice) : '',
+                    newText: formatPrice(it.price)
+                  }))
                 : [{ name: 'لا توجد أصناف', price: '' }]
   );
 
@@ -785,6 +928,18 @@ function drawTable(ctx, rows, x, y, w, rowH) {
       ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
     }
     ctx.fillText(row.price, x + priceW / 2, ry + rowH / 2 + 2);
+    if (row.oldText) {
+      /* شطب السعر قبل الخصم: بيظهر بعد السعر الجديد من الشمال في النص العربي */
+      const totalW = ctx.measureText(row.price).width;
+      const oldW = ctx.measureText(row.oldText).width;
+      const newW = ctx.measureText(row.newText + ' ').width;
+      const x0 = x + priceW / 2 - totalW / 2 + newW;
+      ctx.lineWidth = Math.max(2, px / 12);
+      ctx.beginPath();
+      ctx.moveTo(x0 - 2, ry + rowH / 2 + 2);
+      ctx.lineTo(x0 + oldW + 2, ry + rowH / 2 + 2);
+      ctx.stroke();
+    }
   });
   return allRows.length * rowH;
 }
@@ -859,7 +1014,7 @@ function shelfGeometry(landscape) {
   return { W, H, innerX, innerW, headY, headH, tablesY, availH };
 }
 
-async function renderPosterCanvas(shelfItems) {
+async function renderPosterCanvas(shelfItems, listItems, pageLabel) {
   const landscape = page().orientation === 'landscape';
   const W = landscape ? 1754 : 1240;   /* A4 عند 150dpi */
   const H = landscape ? 1240 : 1754;
@@ -920,8 +1075,9 @@ async function renderPosterCanvas(shelfItems) {
   }
   fitFont(page().shop, shelf ? 56 : (landscape ? 82 : 86));
   ctx.fillText(page().shop, textCx, headY + headH * 0.36);
-  fitFont(page().title, shelf ? 36 : (landscape ? 46 : 48));
-  ctx.fillText(page().title, textCx, headY + headH * 0.74);
+  const titleText = page().title + (pageLabel ? ' ' + pageLabel : '');
+  fitFont(titleText, shelf ? 36 : (landscape ? 46 : 48));
+  ctx.fillText(titleText, textCx, headY + headH * 0.74);
 
   /* الجداول */
   const tablesY = shelf ? geo.tablesY : headY + headH + 38;
@@ -931,7 +1087,7 @@ async function renderPosterCanvas(shelfItems) {
   if (page().kind === 'shelf') {
     drawShelfGrid(ctx, shelfItems || page().items, innerX, tablesY, innerW, availH);
   } else if (landscape) {
-    const [first, second] = splitItems(page().items);
+    const [first, second] = splitItems(listItems || page().items);
     const gap = 36;
     const tableW = (innerW - gap) / 2;
     /* كل جدول يملأ نفس الارتفاع المتاح عشان قاع الجدولين يبقى متساوي
@@ -941,9 +1097,10 @@ async function renderPosterCanvas(shelfItems) {
     drawTable(ctx, second, innerX, tablesY, tableW,
       availH / (Math.max(second.length, 1) + 1));
   } else {
-    const rowsCount = Math.max(page().items.length, 1) + 1;
+    const rows = listItems || page().items;
+    const rowsCount = Math.max(rows.length, 1) + 1;
     const rowH = availH / rowsCount;
-    drawTable(ctx, page().items, innerX, tablesY, innerW, rowH);
+    drawTable(ctx, rows, innerX, tablesY, innerW, rowH);
   }
 
   /* صلي على محمد — ثابتة */
@@ -993,6 +1150,22 @@ btnDownload.addEventListener('click', async () => {
     for (let i = 0; i < totalPages; i++) {
       const slice = page().items.slice(i * perPage, (i + 1) * perPage);
       const canvas = await renderPosterCanvas(slice);
+      const ok = await downloadCanvas(canvas, totalPages > 1 ? '-صفحة-' + (i + 1) : '');
+      if (!ok) { setDownloadState('idle'); alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
+      if (i < totalPages - 1) await new Promise(r => setTimeout(r, 600));
+    }
+    setDownloadState('done');
+    toast(totalPages > 1 ? 'نزلت ' + totalPages + ' صور ✓' : 'نزلت الصورة ✓');
+    return;
+  }
+  if (page().kind === 'offers') {
+    /* أصناف العروض كتير، فبتتقسم على صور A4 بخط مقروء بدل صورة واحدة مضغوطة */
+    const perPage = page().orientation === 'landscape' ? 28 : 24;
+    const totalPages = Math.max(1, Math.ceil(page().items.length / perPage));
+    for (let i = 0; i < totalPages; i++) {
+      const slice = page().items.slice(i * perPage, (i + 1) * perPage);
+      const canvas = await renderPosterCanvas(null, slice,
+        totalPages > 1 ? '(' + (i + 1) + '/' + totalPages + ')' : '');
       const ok = await downloadCanvas(canvas, totalPages > 1 ? '-صفحة-' + (i + 1) : '');
       if (!ok) { setDownloadState('idle'); alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
       if (i < totalPages - 1) await new Promise(r => setTimeout(r, 600));

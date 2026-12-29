@@ -376,3 +376,23 @@ body.tpl-lb-open { overflow: hidden; }
   }
   .tpl-lightbox { display: none !important; }
 }
+
+/* صفحة «عروض»: السعر قبل الخصم مشطوب وقابل للتعديل بالدوس عليه */
+.old-price { text-decoration: line-through; text-decoration-thickness: 2px; color: #444; }
+button.add-old {
+  display: inline-block;
+  min-height: 0; padding: 1px 7px; margin-inline-start: 6px;
+  font-size: 11px; font-weight: bold; border: 1.5px dashed #888;
+  border-radius: 999px; background: #fff; color: #555; box-shadow: none;
+  vertical-align: middle; opacity: .75;
+}
+button.add-old:hover, button.add-old:focus-visible { opacity: 1; color: #111; border-color: #111; }
+#new-old-price { width: 170px; }
+body.on-shelf #new-old-price { display: none; }
+@media print {
+  .poster.offers .tables table { font-size: 10.5pt; }
+  .poster.offers .tables th, .poster.offers .tables td { padding: 2.5px 3px; }
+  .poster.offers .tables thead { display: table-header-group; }
+  .poster.offers .tables tr { page-break-inside: avoid; break-inside: avoid; }
+}
+.poster.offers td.price { white-space: normal; }
