@@ -418,6 +418,8 @@ function renderTabs() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'page-tab' + (i === state.active ? ' active' : '');
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', i === state.active ? 'true' : 'false');
     b.textContent = 'صفحة ' + (i + 1) + ': ' + pg.title;
     b.title = pg.title;
     b.addEventListener('click', () => {
@@ -462,6 +464,8 @@ function render(animate) {
   posterEl.classList.toggle('portrait', page().orientation === 'portrait');
   btnLandscape.classList.toggle('active', page().orientation === 'landscape');
   btnPortrait.classList.toggle('active', page().orientation === 'portrait');
+  btnLandscape.setAttribute('aria-pressed', page().orientation === 'landscape' ? 'true' : 'false');
+  btnPortrait.setAttribute('aria-pressed', page().orientation === 'portrait' ? 'true' : 'false');
   document.getElementById('page-style').textContent =
     '@page { size: A4 ' + page().orientation + '; margin: 8mm; }';
 
