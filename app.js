@@ -172,14 +172,34 @@ const TEMPLATES_DEFAULTS = {
   images: defaultTplImages()
 };
 
+/* تعديل سعر صورة: مستطيل أبيض فوق السعر القديم وجواه السعر الجديد.
+   بيتخزن كنسب من أبعاد الصورة عشان يترسم صح على أي مقاس:
+   {x, y, w, h, text} وكلها 0..1 ما عدا text. */
+function normalizeTplEdit(edit) {
+  if (!edit || typeof edit.text !== 'string' || !edit.text.trim()) return null;
+  const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(1, Math.max(0, v)) : d;
+  const w = Math.max(0.05, num(edit.w, 0.4));
+  const h = Math.max(0.03, num(edit.h, 0.1));
+  return {
+    x: Math.min(num(edit.x, 0.3), 1 - w),
+    y: Math.min(num(edit.y, 0.75), 1 - h),
+    w, h,
+    text: edit.text.trim().slice(0, 24)
+  };
+}
 function normalizeTplImages(images) {
   if (!Array.isArray(images)) return defaultTplImages();
   return images.filter(e => e && (
     (Number.isInteger(e.n) && e.n >= 1 && e.n <= TEMPLATES_COUNT) ||
     (typeof e.src === 'string' && e.src.indexOf('data:image/') === 0)
-  )).map(e => Number.isInteger(e.n)
-    ? { n: e.n }
-    : { src: e.src, thumb: (typeof e.thumb === 'string' && e.thumb.indexOf('data:image/') === 0) ? e.thumb : e.src });
+  )).map(e => {
+    const entry = Number.isInteger(e.n)
+      ? { n: e.n }
+      : { src: e.src, thumb: (typeof e.thumb === 'string' && e.thumb.indexOf('data:image/') === 0) ? e.thumb : e.src };
+    const edit = normalizeTplEdit(e.edit);
+    if (edit) entry.edit = edit;
+    return entry;
+  });
 }
 
 function cloneTemplatesDefaults() {
@@ -636,12 +656,58 @@ function loadTplFull(n) {
 function tplFullUri(entry) {
   return entry.src ? Promise.resolve(entry.src) : loadTplFull(entry.n);
 }
+/* رسم تعديل السعر على صورة: مستطيل أبيض بإطار أسود فوق السعر القديم
+   وجواه السعر الجديد بخط عريض أسود، بنفس أسلوب صور العروض.
+   بيرجع dataURL للصورة المعدّلة، أو الأصلية لو مفيش تعديل. */
+function drawTplPriceEdit(img, edit) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(img, 0, 0, W, H);
+  if (edit) {
+    const x = edit.x * W, y = edit.y * H, w = edit.w * W, h = edit.h * H;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = Math.max(3, Math.round(H * 0.004));
+    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
+    /* الخط بيكبر على قد المستطيل والنص، وبيصغر لو النص طويل */
+    let size = h * 0.72;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#111';
+    const setFont = s => { ctx.font = '900 ' + s + 'px Tahoma, Arial, sans-serif'; };
+    setFont(size);
+    const tw = ctx.measureText(edit.text).width;
+    if (tw > w * 0.9) { size = size * (w * 0.9 / tw); setFont(size); }
+    ctx.fillText(edit.text, x + w / 2, y + h / 2 + size * 0.04);
+  }
+  return c.toDataURL('image/jpeg', 0.9);
+}
+function loadImageUri(uri) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = uri;
+  });
+}
+/* الصورة النهائية اللي الزائر بيشوفها وينزّلها ويطبعها (بالتعديل لو موجود) */
+async function tplFinalUri(entry) {
+  const uri = await tplFullUri(entry);
+  if (!entry.edit) return uri;
+  const img = await loadImageUri(uri);
+  return drawTplPriceEdit(img, entry.edit);
+}
 async function downloadTemplate(entry, btn, pos) {
   const label = btn ? btn.querySelector('.btn-label') : null;
   const old = label ? label.textContent : '';
   if (label) label.textContent = 'بيجهّز…';
   try {
-    const dataUri = await tplFullUri(entry);
+    const dataUri = await tplFinalUri(entry);
     const blob = await (await fetch(dataUri)).blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -659,7 +725,7 @@ async function downloadTemplate(entry, btn, pos) {
 }
 async function printTemplate(entry) {
   try {
-    const dataUri = await tplFullUri(entry);
+    const dataUri = await tplFinalUri(entry);
     const box = document.getElementById('print-template');
     const img = box.querySelector('img');
     await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; img.src = dataUri; });
@@ -687,7 +753,7 @@ function openTemplateLightbox(index) {
   box.classList.add('show');
   document.body.classList.add('tpl-lb-open');
   const at = tplLightboxIndex;
-  tplFullUri(entry).then(uri => { if (tplLightboxIndex === at) img.src = uri; }).catch(() => {});
+  tplFinalUri(entry).then(uri => { if (tplLightboxIndex === at) img.src = uri; }).catch(() => {});
 }
 function closeTemplateLightbox() {
   tplLightboxIndex = null;
@@ -721,12 +787,26 @@ function buildTemplateCard(entry, index, thumbUri) {
   img.loading = 'lazy';
   img.decoding = 'async';
   imgBtn.appendChild(img);
+  /* لو السعر معدّل، المصغّرة بتعرض النسخة المعدّلة وعلامة بالسعر الجديد */
+  if (entry.edit) {
+    const badge = document.createElement('span');
+    badge.className = 'tpl-edit-badge';
+    badge.textContent = 'السعر: ' + entry.edit.text;
+    imgBtn.appendChild(badge);
+    tplFinalUri(entry).then(uri => { img.src = uri; }).catch(() => {});
+  }
   imgBtn.addEventListener('click', () => openTemplateLightbox(index));
   card.appendChild(imgBtn);
   card.appendChild(makeGrip(card, index, 'الصورة ' + (index + 1), page().images));
 
   const actions = document.createElement('figcaption');
   actions.className = 'tpl-actions no-print';
+  const ed = document.createElement('button');
+  ed.type = 'button';
+  ed.className = 'primary tpl-edit-price';
+  ed.innerHTML = '<span class="btn-label">تعديل السعر</span>';
+  ed.setAttribute('aria-label', 'تعديل سعر الصورة ' + (index + 1));
+  ed.addEventListener('click', () => openPriceEditor(index));
   const dl = document.createElement('button');
   dl.type = 'button';
   dl.className = 'primary';
@@ -750,6 +830,7 @@ function buildTemplateCard(entry, index, thumbUri) {
     render();
     toast('اتحذفت الصورة');
   });
+  actions.appendChild(ed);
   actions.appendChild(dl);
   actions.appendChild(pr);
   actions.appendChild(del);
@@ -861,13 +942,189 @@ function buildTemplateControls() {
   });
   const hint = document.createElement('p');
   hint.className = 'tpl-hint';
-  hint.textContent = 'كل صورة تقدر تنزّلها أو تطبعها أو تحذفها أو تقدّمها وتأخّرها، واسحب ⋮⋮ لترتيبها. الصور اللي تضيفها بتتحول أبيض وأسود وبتتحفظ على جهازك أنت بس.';
+  hint.textContent = 'دوس «تعديل السعر» على أي صورة عشان تغيّر السعر اللي جواها. وكل صورة تقدر تنزّلها أو تطبعها أو تحذفها أو تقدّمها وتأخّرها، واسحب ⋮⋮ لترتيبها. تعديلاتك بتتحفظ على جهازك أنت بس.';
   bar.appendChild(add);
   bar.appendChild(reset);
   bar.appendChild(input);
   bar.appendChild(hint);
   return bar;
 }
+/* ===== محرر تعديل السعر جوه الصورة =====
+   مستطيل أبيض بيتحرك بالسحب فوق السعر القديم، ويتكبّر ويتصغّر من
+   الركن أو بأزرار + و−، وجواه السعر الجديد. الحفظ بيخزن التعديل
+   كنسب من أبعاد الصورة على جهاز الزائر، والتنزيل والطباعة والعرض
+   بيستخدموا النسخة المعدّلة. */
+let priceEditor = null;
+function priceEditorEls() {
+  return {
+    box: document.getElementById('tpl-editor'),
+    stage: document.querySelector('#tpl-editor .tpl-ed-stage'),
+    img: document.querySelector('#tpl-editor .tpl-ed-img'),
+    rect: document.querySelector('#tpl-editor .tpl-ed-rect'),
+    rectText: document.querySelector('#tpl-editor .tpl-ed-rect-text'),
+    input: document.getElementById('tpl-ed-price'),
+    save: document.getElementById('tpl-ed-save'),
+    cancel: document.getElementById('tpl-ed-cancel'),
+    restore: document.getElementById('tpl-ed-restore'),
+    bigger: document.getElementById('tpl-ed-bigger'),
+    smaller: document.getElementById('tpl-ed-smaller')
+  };
+}
+function paintPriceEditor() {
+  if (!priceEditor) return;
+  const els = priceEditorEls();
+  const e = priceEditor.edit;
+  els.rect.style.left = (e.x * 100) + '%';
+  els.rect.style.top = (e.y * 100) + '%';
+  els.rect.style.width = (e.w * 100) + '%';
+  els.rect.style.height = (e.h * 100) + '%';
+  els.rectText.textContent = e.text || 'السعر الجديد';
+  /* حجم الخط على قد ارتفاع المستطيل المعروض */
+  const stageH = els.stage.clientHeight || 300;
+  els.rectText.style.fontSize = Math.max(12, e.h * stageH * 0.62) + 'px';
+  els.restore.style.display = priceEditor.entry.edit ? '' : 'none';
+}
+async function openPriceEditor(index) {
+  const entry = (page().images || [])[index];
+  if (!entry) return;
+  const els = priceEditorEls();
+  if (!els.box) return;
+  priceEditor = {
+    index,
+    entry,
+    edit: entry.edit
+      ? { x: entry.edit.x, y: entry.edit.y, w: entry.edit.w, h: entry.edit.h, text: entry.edit.text }
+      : { x: 0.28, y: 0.72, w: 0.44, h: 0.11, text: '' }
+  };
+  els.input.value = priceEditor.edit.text;
+  els.img.src = entry.thumb || (window.__tplThumbs || [])[entry.n - 1] || entry.src || '';
+  els.box.classList.add('show');
+  document.body.classList.add('tpl-ed-open');
+  paintPriceEditor();
+  try {
+    const uri = await tplFullUri(entry);
+    if (priceEditor && priceEditor.entry === entry) {
+      els.img.src = uri;
+      paintPriceEditor();
+    }
+  } catch (e) { /* المصغّرة كفاية للمعاينة */ }
+}
+function closePriceEditor() {
+  priceEditor = null;
+  const els = priceEditorEls();
+  if (els.box) els.box.classList.remove('show');
+  document.body.classList.remove('tpl-ed-open');
+}
+function clampPriceEdit() {
+  const e = priceEditor.edit;
+  e.w = Math.min(1, Math.max(0.08, e.w));
+  e.h = Math.min(0.6, Math.max(0.035, e.h));
+  e.x = Math.min(1 - e.w, Math.max(0, e.x));
+  e.y = Math.min(1 - e.h, Math.max(0, e.y));
+}
+(function initPriceEditor() {
+  const els = priceEditorEls();
+  if (!els.box) return;
+  els.input.addEventListener('input', () => {
+    if (!priceEditor) return;
+    priceEditor.edit.text = els.input.value.trim().slice(0, 24);
+    paintPriceEditor();
+  });
+  els.save.addEventListener('click', () => {
+    if (!priceEditor) return;
+    const text = els.input.value.trim().slice(0, 24);
+    if (!text) {
+      alert('اكتب السعر الجديد الأول');
+      els.input.focus();
+      return;
+    }
+    priceEditor.edit.text = text;
+    clampPriceEdit();
+    priceEditor.entry.edit = normalizeTplEdit(priceEditor.edit);
+    if (!saveState()) {
+      delete priceEditor.entry.edit;
+      saveState();
+      alert('مساحة الحفظ على الجهاز خلصت، امسح صور مضافة قبل كده وجرّب تاني');
+      return;
+    }
+    closePriceEditor();
+    render();
+    toast('اتعدّل السعر ✓');
+  });
+  els.cancel.addEventListener('click', closePriceEditor);
+  els.restore.addEventListener('click', () => {
+    if (!priceEditor) return;
+    if (!confirm('إرجاع الصورة الأصلية ومسح تعديل السعر؟')) return;
+    delete priceEditor.entry.edit;
+    saveState();
+    closePriceEditor();
+    render();
+    toast('رجعت الصورة الأصلية ✓');
+  });
+  const scale = f => {
+    if (!priceEditor) return;
+    const e = priceEditor.edit;
+    const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+    e.w *= f; e.h *= f;
+    clampPriceEdit();
+    e.x = cx - e.w / 2; e.y = cy - e.h / 2;
+    clampPriceEdit();
+    paintPriceEditor();
+  };
+  els.bigger.addEventListener('click', () => scale(1.18));
+  els.smaller.addEventListener('click', () => scale(0.85));
+  els.box.addEventListener('click', ev => { if (ev.target === els.box) closePriceEditor(); });
+  document.addEventListener('keydown', ev => {
+    if (priceEditor && ev.key === 'Escape') closePriceEditor();
+  });
+  /* السحب: من جسم المستطيل للتحريك، ومن الركن للتكبير والتصغير.
+     Pointer Events بتشتغل لمس وماوس، وtouch-action:none بتمنع تمرير الصفحة. */
+  let drag = null;
+  const stagePoint = ev => {
+    const r = els.stage.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height };
+  };
+  els.rect.addEventListener('pointerdown', ev => {
+    if (!priceEditor) return;
+    ev.preventDefault();
+    const p = stagePoint(ev);
+    drag = {
+      mode: ev.target.classList.contains('tpl-ed-handle') ? 'resize' : 'move',
+      startX: p.x, startY: p.y,
+      orig: { x: priceEditor.edit.x, y: priceEditor.edit.y, w: priceEditor.edit.w, h: priceEditor.edit.h }
+    };
+    els.rect.setPointerCapture(ev.pointerId);
+  });
+  els.rect.addEventListener('pointermove', ev => {
+    if (!drag || !priceEditor) return;
+    ev.preventDefault();
+    const p = stagePoint(ev);
+    const e = priceEditor.edit;
+    if (drag.mode === 'move') {
+      e.x = drag.orig.x + (p.x - drag.startX);
+      e.y = drag.orig.y + (p.y - drag.startY);
+    } else {
+      e.w = drag.orig.w + (p.x - drag.startX);
+      e.h = drag.orig.h + (p.y - drag.startY);
+    }
+    clampPriceEdit();
+    paintPriceEditor();
+  });
+  const endDrag = () => { drag = null; };
+  els.rect.addEventListener('pointerup', endDrag);
+  els.rect.addEventListener('pointercancel', endDrag);
+  /* الدوس على أي حتة في الصورة بينقل المستطيل لهناك */
+  els.stage.addEventListener('pointerdown', ev => {
+    if (!priceEditor || ev.target !== els.img) return;
+    const p = stagePoint(ev);
+    priceEditor.edit.x = p.x - priceEditor.edit.w / 2;
+    priceEditor.edit.y = p.y - priceEditor.edit.h / 2;
+    clampPriceEdit();
+    paintPriceEditor();
+  });
+  window.addEventListener('resize', paintPriceEditor);
+})();
+
 function renderTemplates() {
   tablesEl.appendChild(buildTemplateControls());
   const images = page().images || [];

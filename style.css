@@ -342,8 +342,15 @@ button.tpl-img-btn:active { transform: none; }
   display: block; width: 100%; height: auto;
   aspect-ratio: 3 / 4; object-fit: contain; background: #fff;
 }
-.tpl-actions { display: flex; gap: 6px; padding: 8px 8px 0; border-top: 2px solid #111; }
+.tpl-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; border-top: 2px solid #111; }
 .tpl-actions button { flex: 1 1 0; min-height: 46px; font-size: 15px; padding: 8px 2px; }
+.tpl-actions button.tpl-edit-price { flex: 1 1 100%; min-height: 50px; font-size: 17px; }
+button.tpl-img-btn { position: relative; }
+.tpl-edit-badge {
+  position: absolute; bottom: 8px; inset-inline-start: 8px;
+  background: #111; color: #fff; font-weight: bold; font-size: 14px;
+  padding: 4px 10px; border-radius: 999px; border: 2px solid #fff;
+}
 .tpl-actions button.tpl-del { color: #b00000; border-color: #b00000; box-shadow: 0 2px 0 #b00000; }
 .tpl-order { display: flex; gap: 6px; padding: 6px 8px 8px; }
 .tpl-order button { flex: 1 1 0; min-height: 42px; font-size: 14px; padding: 6px 2px; }
@@ -427,3 +434,56 @@ body.on-shelf #new-old-price { display: none; }
   .poster.offers .tables tr { page-break-inside: avoid; break-inside: avoid; }
 }
 .poster.offers td.price { white-space: normal; }
+
+/* ===== محرر تعديل السعر جوه الصورة ===== */
+.tpl-editor {
+  position: fixed; inset: 0; z-index: 90; display: none;
+  background: rgba(0,0,0,.92);
+  align-items: flex-start; justify-content: center;
+  padding: 12px; overflow-y: auto;
+}
+.tpl-editor.show { display: flex; }
+body.tpl-ed-open { overflow: hidden; }
+.tpl-ed-panel {
+  width: 100%; max-width: 520px; background: #fff; color: #111;
+  border: 3px solid #111; border-radius: 18px; padding: 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.tpl-ed-title { margin: 0; font-size: 22px; text-align: center; }
+.tpl-ed-hint { margin: 0; color: #444; font-size: 14px; line-height: 1.7; text-align: center; }
+.tpl-ed-stage {
+  position: relative; width: 100%; background: #f4f4f4;
+  border: 2px solid #111; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none;
+}
+.tpl-ed-img { display: block; width: 100%; height: auto; max-height: 52dvh; object-fit: contain; background: #fff; }
+.tpl-ed-rect {
+  position: absolute; background: #fff; border: 3px solid #111;
+  display: flex; align-items: center; justify-content: center;
+  cursor: move; touch-action: none; padding: 0 4px;
+}
+.tpl-ed-rect-text {
+  font-weight: 900; color: #111; line-height: 1.1; text-align: center;
+  white-space: nowrap; overflow: hidden; pointer-events: none;
+}
+.tpl-ed-handle {
+  position: absolute; bottom: -14px; inset-inline-end: -14px;
+  width: 34px; height: 34px; border-radius: 50%;
+  background: #111; border: 3px solid #fff;
+  box-shadow: 0 1px 5px rgba(0,0,0,.5);
+  cursor: nwse-resize; touch-action: none;
+}
+.tpl-ed-handle::after {
+  content: "↔"; color: #fff; font-size: 17px; font-weight: bold;
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+}
+.tpl-ed-label { font-weight: bold; font-size: 16px; }
+#tpl-ed-price {
+  font: inherit; font-size: 22px; font-weight: bold; text-align: center;
+  min-height: 56px; padding: 10px; border: 2px solid #111; border-radius: 14px;
+  width: 100%; background: #fff; color: #111;
+}
+.tpl-ed-size, .tpl-ed-actions { display: flex; gap: 8px; }
+.tpl-ed-size button, .tpl-ed-actions button { flex: 1 1 0; min-height: 52px; font-size: 17px; }
+button.tpl-ed-restore { min-height: 48px; font-size: 15px; color: #b00000; border-color: #b00000; box-shadow: 0 2px 0 #b00000; }
+@media print { .tpl-editor { display: none !important; } }
