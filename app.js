@@ -172,20 +172,23 @@ const TEMPLATES_DEFAULTS = {
   images: defaultTplImages()
 };
 
-/* تعديل سعر صورة: مستطيل أبيض فوق السعر القديم وجواه السعر الجديد.
+/* تعديل سعر صورة: السعر القديم بيتمسح بلون خلفية الصورة حوالينه
+   وبيتكتب الجديد مكانه مدمج في الصورة، من غير إطار ولا مستطيل باين.
    بيتخزن كنسب من أبعاد الصورة عشان يترسم صح على أي مقاس:
-   {x, y, w, h, text} وكلها 0..1 ما عدا text. */
+   {x, y, w, h, text, color?} وكلها 0..1 ما عدا text وcolor الاختياري. */
 function normalizeTplEdit(edit) {
   if (!edit || typeof edit.text !== 'string' || !edit.text.trim()) return null;
   const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(1, Math.max(0, v)) : d;
   const w = Math.max(0.05, num(edit.w, 0.4));
   const h = Math.max(0.03, num(edit.h, 0.1));
-  return {
+  const out = {
     x: Math.min(num(edit.x, 0.3), 1 - w),
     y: Math.min(num(edit.y, 0.75), 1 - h),
     w, h,
     text: edit.text.trim().slice(0, 24)
   };
+  if (typeof edit.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(edit.color)) out.color = edit.color.toLowerCase();
+  return out;
 }
 function normalizeTplImages(images) {
   if (!Array.isArray(images)) return defaultTplImages();
@@ -259,7 +262,7 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
@@ -287,16 +290,33 @@ function loadState() {
         else pages.push(cloneOffersDefaults());
         offersAdded = true;
       }
-      const active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
-      return { pages, active, shelfAdded, offersAdded, templatesAdded };
+      /* قائمة المشروبات الأصلية: لو ضاعت من جهاز زائر قديم (اتمسحت أو
+         ما ظهرتش) بترجع مرة واحدة كصفحة أولى بالأصناف والأسعار الأصلية،
+         من غير ما تمس تعديلاته في باقي الصفحات. ولو موجودة أصلًا أو
+         رجعت قبل كده واتمسحت تاني، ما بتتكررش. */
+      let drinksRestored = s.drinksRestored === true;
+      let active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
+      if (!drinksRestored) {
+        const drinkNames = DEFAULTS.items.map(it => it.name);
+        const hasDrinks = pages.some(pg => pg.kind === 'list' && (
+          pg.title.indexOf('مشروبات') >= 0 ||
+          pg.items.filter(it => drinkNames.indexOf(it.name) >= 0).length >= 3
+        ));
+        if (!hasDrinks) {
+          pages.unshift(cloneDefaults());
+          active = Math.min(active + 1, pages.length - 1);
+        }
+        drinksRestored = true;
+      }
+      return { pages, active, shelfAdded, offersAdded, templatesAdded, drinksRestored };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
     if (s && Array.isArray(s.items)) {
-      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
+      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     }
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   } catch (e) {
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   }
 }
 
@@ -656,9 +676,43 @@ function loadTplFull(n) {
 function tplFullUri(entry) {
   return entry.src ? Promise.resolve(entry.src) : loadTplFull(entry.n);
 }
-/* رسم تعديل السعر على صورة: مستطيل أبيض بإطار أسود فوق السعر القديم
-   وجواه السعر الجديد بخط عريض أسود، بنفس أسلوب صور العروض.
+/* رسم تعديل السعر مدمج في أصل الصورة: منطقة السعر القديم بتتمسح
+   بلون الخلفية اللي حواليها (عينة من حوالين المنطقة، بتدرّج من فوق
+   لتحت وتليين للحواف عشان ما يبانش قص)، والسعر الجديد بيتكتب مكانه
+   بخط عريض قريب من خط الصورة، من غير إطار ومن غير مستطيل باين.
    بيرجع dataURL للصورة المعدّلة، أو الأصلية لو مفيش تعديل. */
+function sampleTplBg(ctx, W, H, x, y, w, h) {
+  /* عينة من شريط حوالين منطقة السعر: اللون الأكثر تكرارًا في كل صف
+     فوق المنطقة وتحتتها، عشان التغطية تاخد لون الخلفية الحقيقي */
+  const pad = Math.max(4, Math.round(h * 0.3));
+  const x0 = Math.max(0, Math.floor(x)), x1 = Math.min(W - 1, Math.ceil(x + w));
+  function rowColor(yy) {
+    yy = Math.max(0, Math.min(H - 1, Math.round(yy)));
+    const data = ctx.getImageData(x0, yy, Math.max(1, x1 - x0 + 1), 1).data;
+    const buckets = {};
+    let best = null, bestN = -1;
+    for (let i = 0; i < data.length; i += 4) {
+      const key = (data[i] >> 4) + ',' + (data[i + 1] >> 4) + ',' + (data[i + 2] >> 4);
+      const b = buckets[key] || (buckets[key] = { n: 0, r: 0, g: 0, b: 0 });
+      b.n++; b.r += data[i]; b.g += data[i + 1]; b.b += data[i + 2];
+      if (b.n > bestN) { bestN = b.n; best = b; }
+    }
+    return [best.r / best.n, best.g / best.n, best.b / best.n];
+  }
+  function bandColor(yFrom, yTo) {
+    const rows = [];
+    for (let yy = yFrom; yy <= yTo; yy += Math.max(1, Math.floor(pad / 3))) rows.push(rowColor(yy));
+    const med = i => rows.map(r => r[i]).sort((a, b) => a - b)[Math.floor(rows.length / 2)];
+    return [med(0), med(1), med(2)];
+  }
+  /* العينة من جوه المنطقة نفسها (اللون الغالب في تلتها اللي فوق
+     وتلتها اللي تحت) عشان ناخد لون الخلفية اللي ورا الرقم القديم
+     بالظبط، مش لون اللي بره الإطار */
+  return {
+    top: bandColor(y + 2, y + Math.max(3, h * 0.3)),
+    bottom: bandColor(y + Math.min(h - 3, h * 0.7), y + h - 2)
+  };
+}
 function drawTplPriceEdit(img, edit) {
   const W = img.naturalWidth, H = img.naturalHeight;
   const c = document.createElement('canvas');
@@ -667,25 +721,64 @@ function drawTplPriceEdit(img, edit) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(img, 0, 0, W, H);
-  if (edit) {
+  if (edit && edit.text) {
     const x = edit.x * W, y = edit.y * H, w = edit.w * W, h = edit.h * H;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#111';
-    ctx.lineWidth = Math.max(3, Math.round(H * 0.004));
-    ctx.strokeRect(x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth);
-    /* الخط بيكبر على قد المستطيل والنص، وبيصغر لو النص طويل */
-    let size = h * 0.72;
+    const bg = sampleTplBg(ctx, W, H, x, y, w, h);
+    /* لو الإطار نزل بره شريط السعر ولقط لون غامق من تحت، ما نخليش
+       التدرّج يقلب أسود ويضيّع الكلام: بنقرّب الطرفين من بعض */
+    const lumOf = a => (0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2]) / 255;
+    if (Math.abs(lumOf(bg.top) - lumOf(bg.bottom)) > 0.35) {
+      const light = lumOf(bg.top) > lumOf(bg.bottom) ? bg.top : bg.bottom;
+      const dark = light.map(v => v * 0.82);
+      if (lumOf(bg.top) > lumOf(bg.bottom)) bg.bottom = dark; else bg.top = dark;
+    }
+    const rgb = a => 'rgb(' + a.map(v => Math.round(v)).join(',') + ')';
+    /* مسح السعر القديم بلون الخلفية: رقعة بتدرّج فوق لتحت وحوافها
+       بتذوب في الصورة من كل الجهات عشان ما يبانش قص ولا مستطيل */
+    const feather = Math.max(5, Math.min(18, h * 0.12));
+    const patch = document.createElement('canvas');
+    patch.width = Math.ceil(w + feather * 2);
+    patch.height = Math.ceil(h + feather * 2);
+    const pctx = patch.getContext('2d');
+    const grad = pctx.createLinearGradient(0, feather, 0, feather + h);
+    grad.addColorStop(0, rgb(bg.top));
+    grad.addColorStop(1, rgb(bg.bottom));
+    pctx.fillStyle = grad;
+    pctx.fillRect(0, 0, patch.width, patch.height);
+    pctx.globalCompositeOperation = 'destination-in';
+    const fade = (x0, y0, x1, y1) => {
+      const g = pctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,1)');
+      pctx.fillStyle = g;
+      pctx.fillRect(0, 0, patch.width, patch.height);
+    };
+    fade(0, 0, feather, 0);
+    fade(patch.width, 0, patch.width - feather, 0);
+    fade(0, 0, 0, feather);
+    fade(0, patch.height, 0, patch.height - feather);
+    ctx.drawImage(patch, x - feather, y - feather);
+    /* السعر الجديد بخط عريض، ولونه تلقائيًا عكس الخلفية لو ما اختارش */
+    const mid = bg.top.map((v, i) => (v + bg.bottom[i]) / 2);
+    const lum = (0.299 * mid[0] + 0.587 * mid[1] + 0.114 * mid[2]) / 255;
+    const fg = edit.color || (lum > 0.5 ? '#111111' : '#ffffff');
+    let size = h * 0.78;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#111';
-    const setFont = s => { ctx.font = '900 ' + s + 'px Tahoma, Arial, sans-serif'; };
+    ctx.fillStyle = fg;
+    const setFont = s2 => { ctx.font = '900 ' + s2 + 'px Tahoma, Arial, sans-serif'; };
     setFont(size);
     const tw = ctx.measureText(edit.text).width;
-    if (tw > w * 0.9) { size = size * (w * 0.9 / tw); setFont(size); }
-    ctx.fillText(edit.text, x + w / 2, y + h / 2 + size * 0.04);
+    if (tw > w * 0.96) { size = size * (w * 0.96 / tw); setFont(size); }
+    /* حد خفيف بنفس اللون يزوّد تخانة الخط زي خطوط صور العروض */
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = Math.max(1, size * 0.035);
+    ctx.lineJoin = 'round';
+    const tx = x + w / 2, ty = y + h / 2 + size * 0.04;
+    ctx.strokeText(edit.text, tx, ty);
+    ctx.fillText(edit.text, tx, ty);
   }
-  return c.toDataURL('image/jpeg', 0.9);
+  return c.toDataURL('image/jpeg', 0.92);
 }
 function loadImageUri(uri) {
   return new Promise((resolve, reject) => {
@@ -787,12 +880,8 @@ function buildTemplateCard(entry, index, thumbUri) {
   img.loading = 'lazy';
   img.decoding = 'async';
   imgBtn.appendChild(img);
-  /* لو السعر معدّل، المصغّرة بتعرض النسخة المعدّلة وعلامة بالسعر الجديد */
+  /* لو السعر معدّل، المصغّرة بتعرض الصورة بالسعر الجديد مدمج فيها */
   if (entry.edit) {
-    const badge = document.createElement('span');
-    badge.className = 'tpl-edit-badge';
-    badge.textContent = 'السعر: ' + entry.edit.text;
-    imgBtn.appendChild(badge);
     tplFinalUri(entry).then(uri => { img.src = uri; }).catch(() => {});
   }
   imgBtn.addEventListener('click', () => openTemplateLightbox(index));
@@ -950,10 +1039,10 @@ function buildTemplateControls() {
   return bar;
 }
 /* ===== محرر تعديل السعر جوه الصورة =====
-   مستطيل أبيض بيتحرك بالسحب فوق السعر القديم، ويتكبّر ويتصغّر من
-   الركن أو بأزرار + و−، وجواه السعر الجديد. الحفظ بيخزن التعديل
-   كنسب من أبعاد الصورة على جهاز الزائر، والتنزيل والطباعة والعرض
-   بيستخدموا النسخة المعدّلة. */
+   إطار منقط للتوجيه بيتحرك بالسحب فوق السعر القديم، ويتكبّر ويتصغّر
+   من الركن أو بأزرار + و−، والمعاينة بتعرض السعر الجديد مدمج في أصل
+   الصورة. الحفظ بيخزن التعديل كنسب من أبعاد الصورة على جهاز الزائر،
+   والتنزيل والطباعة والعرض بيستخدموا النسخة المعدّلة. */
 let priceEditor = null;
 function priceEditorEls() {
   return {
@@ -967,9 +1056,11 @@ function priceEditorEls() {
     cancel: document.getElementById('tpl-ed-cancel'),
     restore: document.getElementById('tpl-ed-restore'),
     bigger: document.getElementById('tpl-ed-bigger'),
-    smaller: document.getElementById('tpl-ed-smaller')
+    smaller: document.getElementById('tpl-ed-smaller'),
+    color: document.getElementById('tpl-ed-color')
   };
 }
+let pricePreviewQueued = false;
 function paintPriceEditor() {
   if (!priceEditor) return;
   const els = priceEditorEls();
@@ -978,11 +1069,20 @@ function paintPriceEditor() {
   els.rect.style.top = (e.y * 100) + '%';
   els.rect.style.width = (e.w * 100) + '%';
   els.rect.style.height = (e.h * 100) + '%';
-  els.rectText.textContent = e.text || 'السعر الجديد';
-  /* حجم الخط على قد ارتفاع المستطيل المعروض */
-  const stageH = els.stage.clientHeight || 300;
-  els.rectText.style.fontSize = Math.max(12, e.h * stageH * 0.62) + 'px';
   els.restore.style.display = priceEditor.entry.edit ? '' : 'none';
+  if (els.color && e.color) els.color.value = e.color;
+  /* المعاينة هي الصورة نفسها بالسعر الجديد مدمج فيها، زي ما هتطلع
+     بالظبط في التنزيل. الإطار المنقط اللي باين ده للتوجيه في المحرر
+     بس ومش بيطلع في الصورة. */
+  if (priceEditor.origImg && !pricePreviewQueued) {
+    pricePreviewQueued = true;
+    requestAnimationFrame(() => {
+      pricePreviewQueued = false;
+      if (!priceEditor || !priceEditor.origImg) return;
+      const ed = priceEditor.edit.text ? priceEditor.edit : null;
+      els.img.src = drawTplPriceEdit(priceEditor.origImg, ed);
+    });
+  }
 }
 async function openPriceEditor(index) {
   const entry = (page().images || [])[index];
@@ -992,8 +1092,9 @@ async function openPriceEditor(index) {
   priceEditor = {
     index,
     entry,
+    origImg: null,
     edit: entry.edit
-      ? { x: entry.edit.x, y: entry.edit.y, w: entry.edit.w, h: entry.edit.h, text: entry.edit.text }
+      ? Object.assign({}, entry.edit)
       : { x: 0.28, y: 0.72, w: 0.44, h: 0.11, text: '' }
   };
   els.input.value = priceEditor.edit.text;
@@ -1003,7 +1104,9 @@ async function openPriceEditor(index) {
   paintPriceEditor();
   try {
     const uri = await tplFullUri(entry);
+    const img = await loadImageUri(uri);
     if (priceEditor && priceEditor.entry === entry) {
+      priceEditor.origImg = img;
       els.img.src = uri;
       paintPriceEditor();
     }
@@ -1028,6 +1131,11 @@ function clampPriceEdit() {
   els.input.addEventListener('input', () => {
     if (!priceEditor) return;
     priceEditor.edit.text = els.input.value.trim().slice(0, 24);
+    paintPriceEditor();
+  });
+  if (els.color) els.color.addEventListener('input', () => {
+    if (!priceEditor) return;
+    priceEditor.edit.color = els.color.value;
     paintPriceEditor();
   });
   els.save.addEventListener('click', () => {
@@ -1113,7 +1221,7 @@ function clampPriceEdit() {
   const endDrag = () => { drag = null; };
   els.rect.addEventListener('pointerup', endDrag);
   els.rect.addEventListener('pointercancel', endDrag);
-  /* الدوس على أي حتة في الصورة بينقل المستطيل لهناك */
+  /* الدوس على أي حتة في الصورة بينقل الإطار لهناك */
   els.stage.addEventListener('pointerdown', ev => {
     if (!priceEditor || ev.target !== els.img) return;
     const p = stagePoint(ev);
@@ -1168,7 +1276,7 @@ function tabLabel(pg) {
   if (pg.kind === 'shelf') return 'أسعار الأرفف';
   if (pg.kind === 'offers') return 'عروض';
   if (pg.kind === 'templates') return 'نماذج';
-  if (pg.title === DEFAULTS.title) return 'الأسعار';
+  if (pg.title === DEFAULTS.title) return 'المشروبات';
   if (pg.title === 'قائمة أسعار جديدة') return 'قائمة جديدة';
   return pg.title;
 }

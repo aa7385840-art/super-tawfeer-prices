@@ -75,16 +75,19 @@
 <div id="tpl-editor" class="tpl-editor no-print" role="dialog" aria-modal="true" aria-label="تعديل السعر في الصورة">
   <div class="tpl-ed-panel">
     <h2 class="tpl-ed-title">تعديل السعر</h2>
-    <p class="tpl-ed-hint">اكتب السعر الجديد، واسحب المستطيل الأبيض فوق السعر القديم، وكبّره وصغّره من الركن أو بأزرار + و−.</p>
+    <p class="tpl-ed-hint">اكتب السعر الجديد، واسحب الإطار المنقط فوق السعر القديم بالظبط، وكبّره وصغّره من الركن أو بأزرار + و−. السعر الجديد هيندمج في الصورة نفسها، والإطار المنقط مش هيطلع فيها.</p>
     <div class="tpl-ed-stage">
       <img class="tpl-ed-img" alt="الصورة اللي بتعدّل سعرها">
-      <div class="tpl-ed-rect"><span class="tpl-ed-rect-text">السعر الجديد</span><span class="tpl-ed-handle" aria-hidden="true"></span></div>
+      <div class="tpl-ed-rect"><span class="tpl-ed-handle" aria-hidden="true"></span></div>
     </div>
     <label class="tpl-ed-label" for="tpl-ed-price">السعر الجديد</label>
     <input id="tpl-ed-price" type="text" inputmode="decimal" placeholder="مثال: 95 جنيه" autocomplete="off" maxlength="24">
     <div class="tpl-ed-size">
       <button type="button" id="tpl-ed-bigger">+ تكبير</button>
       <button type="button" id="tpl-ed-smaller">− تصغير</button>
+      <label class="tpl-ed-color-wrap" for="tpl-ed-color">لون السعر
+        <input id="tpl-ed-color" type="color" value="#111111" aria-label="لون السعر الجديد">
+      </label>
     </div>
     <div class="tpl-ed-actions">
       <button type="button" id="tpl-ed-save" class="primary"><span class="btn-label">حفظ السعر</span></button>
