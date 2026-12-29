@@ -344,3 +344,49 @@ document.getElementById('btn-download').addEventListener('click', async () => {
 });
 
 render();
+
+/* ---------------- تثبيت التطبيق (PWA) ---------------- */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+(function () {
+  const bar = document.getElementById('install-bar');
+  const btnInstall = document.getElementById('btn-install');
+  const btnClose = document.getElementById('btn-install-close');
+  const hint = document.getElementById('install-hint');
+  const DISMISS_KEY = 'super-tawfeer-install-dismissed';
+  let deferredPrompt = null;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(DISMISS_KEY) === '1'; } catch (e) {}
+  function hide() { bar.classList.remove('show'); }
+  function dismiss() {
+    hide();
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
+  }
+  btnClose.addEventListener('click', dismiss);
+  if (standalone || dismissed) return;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    bar.classList.add('show');
+  });
+  window.addEventListener('appinstalled', dismiss);
+  btnInstall.addEventListener('click', async () => {
+    if (!deferredPrompt) { hide(); return; }
+    deferredPrompt.prompt();
+    try {
+      const choice = await deferredPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') dismiss(); else hide();
+    } catch (e) { hide(); }
+    deferredPrompt = null;
+  });
+  if (isIOS) {
+    hint.textContent = 'دوس زر المشاركة في سفاري، وبعدين «إضافة إلى الشاشة الرئيسية».';
+    btnInstall.style.display = 'none';
+    setTimeout(() => bar.classList.add('show'), 800);
+  }
+})();

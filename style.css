@@ -1,165 +1,130 @@
 * { box-sizing: border-box; }
-
+html, body { max-width: 100%; overflow-x: hidden; }
 body {
   margin: 0;
-  padding: 16px 12px 40px;
+  padding: 12px 10px 110px;
   font-family: Tahoma, Arial, "Segoe UI", sans-serif;
-  background: #f2f2f2;
+  background: #ececec;
   color: #111;
+  -webkit-tap-highlight-color: transparent;
 }
-
 .toolbar {
-  max-width: 1100px;
-  margin: 0 auto 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: space-between;
+  max-width: 1100px; margin: 0 auto 10px;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.toolbar .group { display: flex; flex-wrap: wrap; gap: 8px; }
-
+.toolbar .group { display: flex; gap: 8px; }
+.toolbar .group button { flex: 1 1 0; }
 button {
-  font: inherit;
-  font-weight: bold;
-  padding: 10px 18px;
-  border: 2px solid #111;
-  border-radius: 10px;
-  background: #fff;
-  color: #111;
-  cursor: pointer;
+  font: inherit; font-weight: bold; font-size: 16px;
+  min-height: 50px; padding: 12px 10px;
+  border: 2px solid #111; border-radius: 14px;
+  background: #fff; color: #111; cursor: pointer;
+  box-shadow: 0 2px 0 #111;
 }
-button:active { transform: translateY(1px); }
+button:active { transform: translateY(2px); box-shadow: none; }
 button.primary { background: #111; color: #fff; }
 button.active { background: #111; color: #fff; }
-
+#btn-download { font-size: 18px; }
+#btn-reset { font-size: 14px; }
 .hint {
-  max-width: 1100px;
-  margin: 0 auto 14px;
-  color: #444;
-  font-size: 14px;
+  max-width: 1100px; margin: 0 auto 12px;
+  color: #444; font-size: 13.5px; text-align: center; line-height: 1.7;
 }
-
-/* ---------- poster ---------- */
 .poster {
-  margin: 0 auto;
-  background: #fff;
-  border: 3px solid #111;
-  outline: 1px solid #111;
-  outline-offset: 5px;
-  padding: 22px;
+  margin: 0 auto; width: 100%;
+  background: #fff; border: 3px solid #111;
+  outline: 1px solid #111; outline-offset: 4px;
+  padding: 12px;
 }
 .poster.landscape { max-width: 1100px; }
-.poster.portrait  { max-width: 760px; }
-
+.poster.portrait { max-width: 760px; }
 .poster-head {
-  position: relative;
-  background: #000;
-  color: #fff;
-  text-align: center;
-  padding: 18px 16px 20px;
-  min-height: 118px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #000; color: #fff;
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 10px;
 }
 .logo {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  height: 84px;
-  width: auto;
-  max-width: 34%;
+  flex: 0 0 auto;
+  width: 88px; max-width: 27%; height: auto;
+  order: 2; /* الشمال في RTL */
 }
-.head-text { padding: 0 8px; }
-.poster-head h1 {
-  margin: 0;
-  font-size: clamp(30px, 5.5vw, 52px);
-  line-height: 1.25;
-}
-.poster-head p {
-  margin: 4px 0 0;
-  font-size: clamp(16px, 3vw, 26px);
-  font-weight: bold;
-}
-[contenteditable] { border-radius: 6px; padding: 0 6px; }
+.head-text { flex: 1 1 auto; min-width: 0; text-align: center; order: 1; }
+.poster-head h1 { margin: 0; font-size: clamp(24px, 7vw, 52px); line-height: 1.3; overflow-wrap: break-word; }
+.poster-head p { margin: 2px 0 0; font-size: clamp(13px, 3.8vw, 26px); font-weight: bold; overflow-wrap: break-word; }
+[contenteditable] { border-radius: 6px; padding: 0 4px; }
 [contenteditable]:hover { background: rgba(127,127,127,.18); }
 [contenteditable]:focus { background: rgba(127,127,127,.25); outline: 2px dashed #888; }
-
-.tables {
-  display: flex;
-  gap: 22px;
-  margin-top: 22px;
-  align-items: flex-start;
-}
+.tables { display: flex; gap: 8px; margin-top: 12px; align-items: flex-start; width: 100%; }
 .poster.portrait .tables { flex-direction: column; }
 .tables table {
-  flex: 1 1 0;
-  width: 100%;
-  border-collapse: collapse;
-  font-size: clamp(16px, 2.6vw, 24px);
+  flex: 1 1 0; min-width: 0; width: 100%;
+  border-collapse: collapse; table-layout: fixed;
+  font-size: clamp(12.5px, 3.6vw, 24px);
 }
 .tables th, .tables td {
-  border: 1.5px solid #111;
-  padding: 9px 10px;
-  text-align: center;
+  border: 1.5px solid #111; padding: 7px 3px;
+  text-align: center; overflow-wrap: break-word;
 }
 .tables thead th { background: #e3e3e3; font-weight: bold; }
-.tables td.name { width: 62%; font-weight: bold; position: relative; }
-.tables td.price { width: 38%; white-space: nowrap; }
+.tables td.name { width: 60%; font-weight: bold; position: relative; padding-inline-start: 16px; }
+.tables td.price { width: 40%; white-space: nowrap; }
 .tables .empty { color: #666; font-weight: normal; }
-
 button.del {
-  position: absolute;
-  inset-inline-start: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 26px; height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #c00;
-  color: #fff;
-  font-size: 16px;
-  line-height: 1;
+  position: absolute; left: 2px; top: 2px;
+  width: 17px; height: 17px; min-height: 0; padding: 0;
+  border: none; border-radius: 50%;
+  background: rgba(204,0,0,.85); color: #fff;
+  font-size: 12px; line-height: 17px; box-shadow: none;
 }
-
 .poster-foot {
-  margin-top: 20px;
-  text-align: center;
-  font-size: clamp(18px, 3vw, 26px);
-  font-weight: bold;
-  user-select: none;
+  margin-top: 14px; text-align: center;
+  font-size: clamp(17px, 4.5vw, 26px); font-weight: bold; user-select: none;
 }
-
-/* ---------- add form ---------- */
 .add-form {
-  max-width: 1100px;
-  margin: 22px auto 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
+  max-width: 1100px; margin: 18px auto 0;
+  display: flex; flex-wrap: wrap; gap: 8px;
+  background: #fff; border: 2px solid #111; border-radius: 16px; padding: 12px;
 }
 .add-form input {
-  font: inherit;
-  padding: 10px 14px;
-  border: 2px solid #111;
-  border-radius: 10px;
-  background: #fff;
+  font: inherit; font-size: 16px; min-height: 50px;
+  padding: 10px 12px; border: 2px solid #111; border-radius: 12px; background: #fff;
 }
-#new-name { flex: 1 1 220px; max-width: 360px; }
-#new-price { width: 130px; }
+#new-name { flex: 1 1 150px; min-width: 0; }
+#new-price { width: 96px; }
+.add-form button { flex: 1 1 120px; }
 
-/* ---------- print ---------- */
+/* شريط تثبيت التطبيق */
+.install-bar {
+  position: fixed; inset-inline: 10px; bottom: 10px; z-index: 50;
+  max-width: 560px; margin: 0 auto;
+  background: #111; color: #fff; border-radius: 18px;
+  padding: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  display: none; align-items: center; gap: 10px;
+}
+.install-bar.show { display: flex; }
+.install-bar .txt { flex: 1 1 auto; min-width: 0; }
+.install-bar .txt b { display: block; font-size: 17px; margin-bottom: 2px; }
+.install-bar .txt span { font-size: 13px; color: #ddd; line-height: 1.6; }
+.install-bar button { min-height: 46px; }
+#btn-install { background: #fff; color: #111; border-color: #fff; box-shadow: none; white-space: nowrap; }
+#btn-install-close {
+  background: transparent; color: #fff; border: none; box-shadow: none;
+  width: 38px; min-height: 38px; padding: 0; font-size: 20px; flex: 0 0 auto;
+}
+
+@media (min-width: 700px) {
+  body { padding: 18px 16px 120px; }
+  .toolbar { flex-direction: row; justify-content: space-between; }
+  .toolbar .group { flex: 1 1 0; }
+  .poster { padding: 22px; }
+  .logo { width: 150px; }
+  .tables { gap: 22px; margin-top: 22px; }
+  .tables th, .tables td { padding: 9px 10px; }
+  .poster-head { padding: 18px 16px; }
+}
 @media print {
   body { background: #fff; padding: 0; }
   .no-print { display: none !important; }
-  .poster {
-    max-width: none;
-    width: 100%;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+  .poster { max-width: none; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [contenteditable]:hover, [contenteditable]:focus { background: none; outline: none; }
 }
