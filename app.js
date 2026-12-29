@@ -7,6 +7,7 @@ const STORAGE_KEY = 'super-tawfeer-prices-v1';
 const FOOTER_TEXT = 'صلي على محمد';
 
 const DEFAULTS = {
+  kind: 'list',
   shop: 'سوبر توفير',
   title: 'قائمة أسعار المشروبات والعصائر',
   orientation: 'landscape',
@@ -25,24 +26,76 @@ const DEFAULTS = {
   ]
 };
 
+const SHELF_DEFAULTS = {
+  kind: 'shelf',
+  shop: 'سوبر توفير',
+  title: 'أسعار الأرفف',
+  orientation: 'portrait',
+  items: [
+    { name: 'زيت خيرها لتر', price: 89 },
+    { name: 'زيت سهر لتر', price: 90 },
+    { name: 'زيت خيرها 900 مل', price: 79 },
+    { name: 'زيت عافية 700 مل', price: 115 },
+    { name: 'زيت حلوة 700 مل', price: 75 },
+    { name: 'زيت هدية 700 مل', price: 75 },
+    { name: 'زيت قلية 700 مل', price: 75 },
+    { name: 'سمنة الحلوب 1 كجم', price: 165 },
+    { name: 'زيت الممتاز 2.5 لتر', price: 250 },
+    { name: 'زيت صلايت 2.5 لتر', price: 250 },
+    { name: 'زيت حلوة 5 لتر', price: 415 },
+    { name: 'زيت صني 5 لتر', price: null },
+    { name: 'زيت الممتاز 1 لتر', price: 100 },
+    { name: 'زيت حلوة 1 لتر', price: 100 },
+    { name: 'زيت ممتاز 700 مل', price: 75 },
+    { name: 'عسل أبيض بوادي 810 جم', price: 150 },
+    { name: 'حلاوة البوادي شوكولاتة 300 جم', price: 75 },
+    { name: 'كونري بلوبيف', price: 130 },
+    { name: 'سردين مودرن', price: 40 },
+    { name: '3 تونة مفتتة توليدو', price: 85 },
+    { name: 'تونة مفتتة نيمو حار', price: 30 },
+    { name: 'عسل امتنان 1 كجم', price: 220 },
+    { name: 'عسل امتنان نص كجم', price: 130 },
+    { name: 'عسل امتنان ربع كجم', price: 75 },
+    { name: 'ثوم مفروم', price: 35 },
+    { name: 'حليب مبخر', price: 155 },
+    { name: 'فاصوليا حمراء', price: 45 },
+    { name: 'حمص', price: 45 },
+    { name: 'فاصوليا', price: 45 },
+    { name: 'صلصة هارفست', price: 40 },
+    { name: 'صلصة هاينز', price: 40 },
+    { name: 'صلصة ممتازة', price: 25 }
+  ]
+};
+
+function cloneShelfDefaults() {
+  return JSON.parse(JSON.stringify(SHELF_DEFAULTS));
+}
+
 function cloneDefaults() {
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
 
 function normalizePage(s) {
   if (!s || !Array.isArray(s.items)) return cloneDefaults();
+  const shelf = s.kind === 'shelf';
+  const base = shelf ? SHELF_DEFAULTS : DEFAULTS;
   return {
-    shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : DEFAULTS.shop,
-    title: typeof s.title === 'string' && s.title.trim() ? s.title : DEFAULTS.title,
-    orientation: s.orientation === 'portrait' ? 'portrait' : 'landscape',
+    kind: shelf ? 'shelf' : 'list',
+    shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : base.shop,
+    title: typeof s.title === 'string' && s.title.trim() ? s.title : base.title,
+    orientation: s.orientation === 'portrait' ? 'portrait' : (shelf && s.orientation !== 'landscape' ? 'portrait' : 'landscape'),
     items: s.items
       .filter(it => it && typeof it.name === 'string')
-      .map(it => ({ name: it.name, price: Number(it.price) || 0 }))
+      .map(it => ({
+        name: it.name,
+        price: (it.price === null || it.price === '' || it.price === undefined) ? null : (Number(it.price) || 0)
+      }))
   };
 }
 
 function newPage() {
   return {
+    kind: 'list',
     shop: DEFAULTS.shop,
     title: 'قائمة أسعار جديدة',
     orientation: 'landscape',
@@ -53,19 +106,28 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults()], active: 0 };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
       const pages = s.pages.map(normalizePage);
+      /* صفحة «أسعار الأرفف» تظهر مرة واحدة للزوار القدام من غير ما تمس تعديلاتهم،
+         ولو مسحوها ما ترجعش تاني */
+      let shelfAdded = s.shelfAdded === true;
+      if (!shelfAdded && !pages.some(pg => pg.kind === 'shelf')) {
+        pages.push(cloneShelfDefaults());
+        shelfAdded = true;
+      }
       const active = Math.min(Math.max(0, Number(s.active) || 0), pages.length - 1);
-      return { pages, active };
+      return { pages, active, shelfAdded };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
-    if (s && Array.isArray(s.items)) return { pages: [normalizePage(s)], active: 0 };
-    return { pages: [cloneDefaults()], active: 0 };
+    if (s && Array.isArray(s.items)) {
+      return { pages: [normalizePage(s), cloneShelfDefaults()], active: 0, shelfAdded: true };
+    }
+    return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
   } catch (e) {
-    return { pages: [cloneDefaults()], active: 0 };
+    return { pages: [cloneDefaults(), cloneShelfDefaults()], active: 0, shelfAdded: true };
   }
 }
 
@@ -85,6 +147,7 @@ const btnLandscape = document.getElementById('btn-landscape');
 const btnPortrait = document.getElementById('btn-portrait');
 
 function formatPrice(p) {
+  if (p === null || p === undefined || p === '') return '.....';
   const n = Number(p) || 0;
   return Number.isInteger(n) ? String(n) : String(n).replace(/\.?0+$/, '');
 }
@@ -150,6 +213,12 @@ function buildTable(rows, startIndex) {
     priceSpan.setAttribute('inputmode', 'decimal');
     priceSpan.textContent = formatPrice(item.price);
     priceSpan.addEventListener('blur', () => {
+      if (!priceSpan.textContent.replace(/[^\d.]/g, '')) {
+        page().items[index].price = null;
+        priceSpan.textContent = formatPrice(null);
+        saveState();
+        return;
+      }
       const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
       if (!isNaN(v) && v >= 0) {
         page().items[index].price = v;
@@ -169,6 +238,71 @@ function buildTable(rows, startIndex) {
 
   table.appendChild(tbody);
   return table;
+}
+
+
+/* شبكة استيكرات أسعار الأرفف: 4 كروت في الصف، خط سميك */
+function buildShelfCard(item, index) {
+  const card = document.createElement('div');
+  card.className = 'shelf-card';
+
+  const nameSpan = document.createElement('span');
+  nameSpan.className = 'shelf-name';
+  nameSpan.contentEditable = 'true';
+  nameSpan.spellcheck = false;
+  nameSpan.title = 'دوس للتعديل';
+  nameSpan.textContent = item.name;
+  nameSpan.addEventListener('blur', () => {
+    const v = nameSpan.textContent.trim();
+    if (v) { page().items[index].name = v; } else { nameSpan.textContent = page().items[index].name; }
+    saveState();
+  });
+
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'del no-print';
+  del.textContent = '×';
+  del.title = 'مسح الكارت';
+  del.setAttribute('aria-label', 'مسح ' + item.name);
+  del.addEventListener('click', () => {
+    if (confirm('مسح كارت «' + page().items[index].name + '»؟')) {
+      page().items.splice(index, 1);
+      saveState();
+      render();
+    }
+  });
+
+  const priceDiv = document.createElement('div');
+  priceDiv.className = 'shelf-price';
+  const priceSpan = document.createElement('span');
+  priceSpan.contentEditable = 'true';
+  priceSpan.spellcheck = false;
+  priceSpan.title = 'دوس للتعديل';
+  priceSpan.setAttribute('inputmode', 'decimal');
+  priceSpan.textContent = formatPrice(item.price);
+  priceSpan.addEventListener('blur', () => {
+    if (!priceSpan.textContent.replace(/[^\d.]/g, '')) {
+      page().items[index].price = null;
+      priceSpan.textContent = formatPrice(null);
+      saveState();
+      return;
+    }
+    const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
+    if (!isNaN(v) && v >= 0) {
+      page().items[index].price = v;
+      priceSpan.textContent = formatPrice(v);
+    } else {
+      priceSpan.textContent = formatPrice(page().items[index].price);
+    }
+    saveState();
+  });
+  priceDiv.appendChild(priceSpan);
+  priceDiv.appendChild(document.createTextNode(' ج.م'));
+
+  card.appendChild(nameSpan);
+  card.appendChild(del);
+  card.appendChild(priceDiv);
+  return card;
 }
 
 const tabsEl = document.getElementById('page-tabs');
@@ -202,8 +336,18 @@ function render() {
   document.getElementById('page-style').textContent =
     '@page { size: A4 ' + page().orientation + '; margin: 8mm; }';
 
+  posterEl.classList.toggle('shelf', page().kind === 'shelf');
   tablesEl.innerHTML = '';
-  if (page().orientation === 'landscape') {
+  tablesEl.classList.toggle('shelf-grid', page().kind === 'shelf');
+  if (page().kind === 'shelf') {
+    if (!page().items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'shelf-empty';
+      empty.textContent = 'لا توجد كروت — ضيف كارت من تحت';
+      tablesEl.appendChild(empty);
+    }
+    page().items.forEach((item, i) => tablesEl.appendChild(buildShelfCard(item, i)));
+  } else if (page().orientation === 'landscape') {
     const [first, second] = splitItems(page().items);
     tablesEl.appendChild(buildTable(first, 0));
     tablesEl.appendChild(buildTable(second, first.length));
@@ -240,9 +384,9 @@ document.getElementById('add-form').addEventListener('submit', e => {
   const nameInput = document.getElementById('new-name');
   const priceInput = document.getElementById('new-price');
   const name = nameInput.value.trim();
-  const price = parseFloat(priceInput.value);
-  if (!name || isNaN(price) || price < 0) {
-    alert('اكتب اسم الصنف وسعره الأول');
+  const price = priceInput.value.trim() === '' ? null : parseFloat(priceInput.value);
+  if (!name || (price !== null && (isNaN(price) || price < 0))) {
+    alert('اكتب اسم الصنف الأول، والسعر ممكن تسيبه فاضي');
     return;
   }
   page().items.push({ name, price });
@@ -271,7 +415,7 @@ document.getElementById('btn-delete-page').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
-    state.pages[state.active] = cloneDefaults();
+    state.pages[state.active] = page().kind === 'shelf' ? cloneShelfDefaults() : cloneDefaults();
     saveState();
     render();
   }
@@ -324,7 +468,77 @@ function drawTable(ctx, rows, x, y, w, rowH) {
   return allRows.length * rowH;
 }
 
-async function renderPosterCanvas() {
+
+/* رسم شبكة استيكرات الأرفف في صورة التنزيل.
+   مقاس الكارت بالظبط 4.5سم × 3.5سم، وعند 150dpi يعني 266×207 بكسل.
+   عدد الكروت في الصف والصفوف في الصفحة بيتحسب من المقاس ده،
+   ولو الأصناف أكتر من صفحة A4 بتتقسم على أكتر من صورة. */
+const SHELF_CARD_W = 266;  /* 4.5 سم عند 150dpi */
+const SHELF_CARD_H = 207;  /* 3.5 سم عند 150dpi */
+const SHELF_GAP = 14;
+
+function shelfLayout(w, h) {
+  const cols = Math.max(1, Math.floor((w + SHELF_GAP) / (SHELF_CARD_W + SHELF_GAP)));
+  const rows = Math.max(1, Math.floor((h + SHELF_GAP) / (SHELF_CARD_H + SHELF_GAP)));
+  return { cols, rows, perPage: cols * rows };
+}
+
+function drawShelfGrid(ctx, items, x, y, w, h) {
+  const { cols } = shelfLayout(w, h);
+  const gridW = cols * SHELF_CARD_W + (cols - 1) * SHELF_GAP;
+  const startX = x + (w - gridW) / 2;
+  ctx.strokeStyle = '#111';
+  ctx.fillStyle = '#111';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  items.forEach((item, i) => {
+    const col = i % cols;
+    const cx = startX + gridW - SHELF_CARD_W - col * (SHELF_CARD_W + SHELF_GAP); /* أول كارت على اليمين */
+    const cy = y + Math.floor(i / cols) * (SHELF_CARD_H + SHELF_GAP);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx, cy, SHELF_CARD_W, SHELF_CARD_H);
+    /* الاسم فوق بخط سميك، ويصغر لو طويل */
+    let px = 38;
+    ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
+    while (px > 16 && ctx.measureText(item.name).width > SHELF_CARD_W - 18) {
+      px -= 2;
+      ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
+    }
+    ctx.fillText(item.name, cx + SHELF_CARD_W / 2, cy + SHELF_CARD_H * 0.27);
+    /* خط تحت الاسم */
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + 14, cy + SHELF_CARD_H * 0.45);
+    ctx.lineTo(cx + SHELF_CARD_W - 14, cy + SHELF_CARD_H * 0.45);
+    ctx.stroke();
+    /* السعر كبير وتقيل تحته */
+    const priceText = formatPrice(item.price) + ' ج.م';
+    let ppx = 62;
+    ctx.font = '900 ' + ppx + 'px Tahoma, Arial, sans-serif';
+    while (ppx > 18 && ctx.measureText(priceText).width > SHELF_CARD_W - 14) {
+      ppx -= 3;
+      ctx.font = '900 ' + ppx + 'px Tahoma, Arial, sans-serif';
+    }
+    ctx.fillText(priceText, cx + SHELF_CARD_W / 2, cy + SHELF_CARD_H * 0.73);
+  });
+}
+
+
+/* هندسة صفحة الأرفف في الصورة: هوامش أضيق وشريط علوي أقصر
+   عشان كروت 4.5×3.5سم تدخل 4 في الصف بالطول */
+function shelfGeometry(landscape) {
+  const W = landscape ? 1754 : 1240;
+  const H = landscape ? 1240 : 1754;
+  const innerX = 58;
+  const innerW = W - innerX * 2;
+  const headY = 58;
+  const headH = landscape ? 130 : 150;
+  const tablesY = headY + headH + 20;
+  const availH = (H - 58) - 70 - tablesY;
+  return { W, H, innerX, innerW, headY, headH, tablesY, availH };
+}
+
+async function renderPosterCanvas(shelfItems) {
   const landscape = page().orientation === 'landscape';
   const W = landscape ? 1754 : 1240;   /* A4 عند 150dpi */
   const H = landscape ? 1240 : 1754;
@@ -343,12 +557,14 @@ async function renderPosterCanvas() {
   ctx.lineWidth = 2;
   ctx.strokeRect(margin + 12, margin + 12, W - (margin + 12) * 2, H - (margin + 12) * 2);
 
-  const innerX = margin + 34;
-  const innerW = W - innerX * 2;
+  const shelf = page().kind === 'shelf';
+  const geo = shelf ? shelfGeometry(landscape) : null;
+  const innerX = shelf ? geo.innerX : margin + 34;
+  const innerW = shelf ? geo.innerW : W - innerX * 2;
 
   /* الشريط الأسود */
-  const headY = margin + 34;
-  const headH = landscape ? 205 : 225;
+  const headY = shelf ? geo.headY : margin + 34;
+  const headH = shelf ? geo.headH : (landscape ? 205 : 225);
   ctx.fillStyle = '#000';
   ctx.fillRect(innerX, headY, innerW, headH);
 
@@ -381,17 +597,19 @@ async function renderPosterCanvas() {
       ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
     }
   }
-  fitFont(page().shop, landscape ? 82 : 86);
+  fitFont(page().shop, shelf ? 56 : (landscape ? 82 : 86));
   ctx.fillText(page().shop, textCx, headY + headH * 0.36);
-  fitFont(page().title, landscape ? 46 : 48);
+  fitFont(page().title, shelf ? 36 : (landscape ? 46 : 48));
   ctx.fillText(page().title, textCx, headY + headH * 0.74);
 
   /* الجداول */
-  const tablesY = headY + headH + 38;
+  const tablesY = shelf ? geo.tablesY : headY + headH + 38;
   const footerH = 105;
-  const availH = H - margin - 34 - footerH - tablesY;
+  const availH = shelf ? geo.availH : H - margin - 34 - footerH - tablesY;
 
-  if (landscape) {
+  if (page().kind === 'shelf') {
+    drawShelfGrid(ctx, shelfItems || page().items, innerX, tablesY, innerW, availH);
+  } else if (landscape) {
     const [first, second] = splitItems(page().items);
     const gap = 36;
     const tableW = (innerW - gap) / 2;
@@ -409,28 +627,49 @@ async function renderPosterCanvas() {
 
   /* صلي على محمد — ثابتة */
   ctx.fillStyle = '#111';
-  ctx.font = 'bold 48px Tahoma, Arial, sans-serif';
+  ctx.font = 'bold ' + (shelf ? 40 : 48) + 'px Tahoma, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(FOOTER_TEXT, W / 2, H - margin - 72);
+  ctx.fillText(FOOTER_TEXT, W / 2, shelf ? H - 88 : H - margin - 72);
 
   return canvas;
 }
 
 let downloadCounter = 0;
+function downloadCanvas(canvas, suffix) {
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) { resolve(false); return; }
+      downloadCounter += 1;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'قائمة-أسعار-سوبر-توفير-' + Date.now() + '-' + downloadCounter + (suffix || '') + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      resolve(true);
+    }, 'image/png');
+  });
+}
 document.getElementById('btn-download').addEventListener('click', async () => {
+  if (page().kind === 'shelf') {
+    /* الكروت بمقاسها الثابت ممكن تزيد عن صفحة A4، فتنزل صورة لكل صفحة */
+    const geo = shelfGeometry(page().orientation === 'landscape');
+    const { perPage } = shelfLayout(geo.innerW, geo.availH);
+    const totalPages = Math.max(1, Math.ceil(page().items.length / perPage));
+    for (let i = 0; i < totalPages; i++) {
+      const slice = page().items.slice(i * perPage, (i + 1) * perPage);
+      const canvas = await renderPosterCanvas(slice);
+      const ok = await downloadCanvas(canvas, totalPages > 1 ? '-صفحة-' + (i + 1) : '');
+      if (!ok) { alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
+      if (i < totalPages - 1) await new Promise(r => setTimeout(r, 600));
+    }
+    return;
+  }
   const canvas = await renderPosterCanvas();
-  canvas.toBlob(blob => {
-    if (!blob) { alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
-    downloadCounter += 1;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'قائمة-أسعار-سوبر-توفير-' + Date.now() + '-' + downloadCounter + '.png';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  }, 'image/png');
+  const ok = await downloadCanvas(canvas, '');
+  if (!ok) alert('حصلت مشكلة في عمل الصورة، جرّب تاني');
 });
 
 render();

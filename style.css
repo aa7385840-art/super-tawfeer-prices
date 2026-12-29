@@ -142,3 +142,52 @@ button.del {
   .poster { max-width: none; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [contenteditable]:hover, [contenteditable]:focus { background: none; outline: none; }
 }
+
+/* صفحة أسعار الأرفف: شبكة استيكرات، كل كارت 4.5سم × 3.5سم، خط سميك */
+.tables.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.poster.landscape .tables.shelf-grid { grid-template-columns: repeat(5, 1fr); }
+.shelf-card {
+  position: relative;
+  aspect-ratio: 4.5 / 3.5;
+  border: 2px solid #111;
+  background: #fff;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 2px; padding: 6px 4px;
+  text-align: center; overflow: hidden;
+}
+.shelf-name {
+  font-weight: 900;
+  font-size: clamp(10px, 2.6vw, 20px);
+  line-height: 1.25;
+  border-bottom: 1.5px solid #111;
+  padding-bottom: 3px;
+  width: 92%;
+  overflow-wrap: break-word;
+}
+.shelf-price {
+  font-weight: 900;
+  font-size: clamp(15px, 4.2vw, 34px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.shelf-empty { grid-column: 1 / -1; text-align: center; color: #666; font-weight: bold; }
+@media print {
+  .tables.shelf-grid {
+    display: flex; flex-wrap: wrap;
+    gap: 3mm; justify-content: flex-start;
+  }
+  .shelf-card {
+    width: 4.5cm; height: 3.5cm;
+    aspect-ratio: auto; flex: 0 0 auto;
+    border: 1.5px solid #111;
+    page-break-inside: avoid; break-inside: avoid;
+    padding: 2mm 1.5mm;
+  }
+  .shelf-name { font-size: 13pt; font-weight: 900; }
+  .shelf-price { font-size: 22pt; font-weight: 900; }
+}
