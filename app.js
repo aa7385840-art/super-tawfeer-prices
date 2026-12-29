@@ -245,8 +245,21 @@ function drawTable(ctx, rows, x, y, w, rowH) {
     ctx.strokeRect(x, ry, priceW, rowH);           /* خانة السعر على الشمال */
     ctx.strokeRect(x + priceW, ry, nameW, rowH);   /* خانة الصنف على اليمين */
     ctx.fillStyle = '#111';
-    ctx.fillText(row.name, x + priceW + nameW / 2, ry + rowH / 2 + 2, nameW - 16);
-    ctx.fillText(row.price, x + priceW / 2, ry + rowH / 2 + 2, priceW - 12);
+    /* الخط يصغر للنص الطويل بدل ما يتمغط أفقيًا */
+    let px = fontPx;
+    ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    while (px > 20 && ctx.measureText(row.name).width > nameW - 16) {
+      px -= 3;
+      ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    }
+    ctx.fillText(row.name, x + priceW + nameW / 2, ry + rowH / 2 + 2);
+    px = fontPx;
+    ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    while (px > 20 && ctx.measureText(row.price).width > priceW - 12) {
+      px -= 3;
+      ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    }
+    ctx.fillText(row.price, x + priceW / 2, ry + rowH / 2 + 2);
   });
   return allRows.length * rowH;
 }
@@ -279,23 +292,39 @@ async function renderPosterCanvas() {
   ctx.fillStyle = '#000';
   ctx.fillRect(innerX, headY, innerW, headH);
 
-  /* اللوجو على الشمال داخل الأسود */
+  /* اللوجو على الشمال داخل الأسود، بحد أقصى 30% من العرض عشان ما يغطيش الاسم */
+  let logoW = 0;
   try {
     if (!logoEl.complete) await logoEl.decode();
-    const lh = headH - 44;
-    const lw = lh * (logoEl.naturalWidth / logoEl.naturalHeight || 2.2);
+    const ratio = logoEl.naturalWidth / logoEl.naturalHeight || 2.2;
+    let lh = headH - 56;
+    let lw = lh * ratio;
+    const maxLw = innerW * 0.30;
+    if (lw > maxLw) { lw = maxLw; lh = lw / ratio; }
+    logoW = lw;
     ctx.drawImage(logoEl, innerX + 22, headY + (headH - lh) / 2, lw, lh);
   } catch (e) { /* من غير لوجو لو ما اتحمّلش */ }
 
-  /* اسم المحل والعنوان */
+  /* اسم المحل والعنوان في المساحة اللي فاضلة جنب اللوجو،
+     والخط بيصغر لو النص طويل بدل ما يتمغط */
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const textCx = innerX + innerW / 2 + (landscape ? 90 : 60);
-  ctx.font = 'bold ' + (landscape ? 82 : 86) + 'px Tahoma, Arial, sans-serif';
-  ctx.fillText(state.shop, textCx, headY + headH * 0.36, innerW - 430);
-  ctx.font = 'bold ' + (landscape ? 46 : 48) + 'px Tahoma, Arial, sans-serif';
-  ctx.fillText(state.title, textCx, headY + headH * 0.74, innerW - 430);
+  const textX0 = innerX + 22 + logoW + 24;
+  const textX1 = innerX + innerW - 24;
+  const textCx = (textX0 + textX1) / 2;
+  const textMaxW = Math.max(200, textX1 - textX0);
+  function fitFont(text, px) {
+    ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    while (px > 24 && ctx.measureText(text).width > textMaxW) {
+      px -= 4;
+      ctx.font = 'bold ' + px + 'px Tahoma, Arial, sans-serif';
+    }
+  }
+  fitFont(state.shop, landscape ? 82 : 86);
+  ctx.fillText(state.shop, textCx, headY + headH * 0.36);
+  fitFont(state.title, landscape ? 46 : 48);
+  ctx.fillText(state.title, textCx, headY + headH * 0.74);
 
   /* الجداول */
   const tablesY = headY + headH + 38;
@@ -306,14 +335,15 @@ async function renderPosterCanvas() {
     const [first, second] = splitItems(state.items);
     const gap = 36;
     const tableW = (innerW - gap) / 2;
-    const rowsCount = Math.max(first.length, second.length, 1) + 1;
-    const rowH = Math.min(96, availH / rowsCount);
-    /* الجدول الأول على اليمين */
-    drawTable(ctx, first, innerX + tableW + gap, tablesY, tableW, rowH);
-    drawTable(ctx, second, innerX, tablesY, tableW, rowH);
+    /* كل جدول يملأ نفس الارتفاع المتاح عشان قاع الجدولين يبقى متساوي
+       ومفيش فراغ كبير تحت، حتى لو عدد الأصناف مختلف */
+    drawTable(ctx, first, innerX + tableW + gap, tablesY, tableW,
+      availH / (Math.max(first.length, 1) + 1));
+    drawTable(ctx, second, innerX, tablesY, tableW,
+      availH / (Math.max(second.length, 1) + 1));
   } else {
     const rowsCount = Math.max(state.items.length, 1) + 1;
-    const rowH = Math.min(108, availH / rowsCount);
+    const rowH = availH / rowsCount;
     drawTable(ctx, state.items, innerX, tablesY, innerW, rowH);
   }
 
