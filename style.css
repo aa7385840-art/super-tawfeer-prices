@@ -191,3 +191,115 @@ button.del {
   .shelf-name { font-size: 13pt; font-weight: 900; }
   .shelf-price { font-size: 22pt; font-weight: 900; }
 }
+
+/* ===== تحسينات تفاعل خفيفة (أفكار مكتبات واجهات، من غير مكتبات) =====
+   منحنيات Bézier مضبوطة + انتقالات نابضة + تفاعلات دقيقة.
+   كل ده في واجهة التحكم والشاشة بس؛ الجدول المطبوع/المنزّل ما بيتغيرش. */
+:root {
+  --ease-out: cubic-bezier(.22, 1, .36, 1);        /* خروج ناعم سريع */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);  /* نابض خفيف للأزرار والتنبيهات */
+  --ease-inout: cubic-bezier(.65, 0, .35, 1);      /* تبديل الصفحات والاتجاه */
+}
+button {
+  transition: transform .18s var(--ease-spring), background-color .25s var(--ease-out),
+    color .25s var(--ease-out), box-shadow .18s var(--ease-out), opacity .2s var(--ease-out);
+}
+button:active { transform: translateY(2px) scale(.985); }
+button:focus-visible, input:focus-visible, [contenteditable]:focus-visible {
+  outline: 3px solid #111; outline-offset: 2px;
+}
+.page-tab { transition: transform .2s var(--ease-spring), background-color .3s var(--ease-inout), color .3s var(--ease-inout); }
+.page-tab.active { transform: translateY(-1px); }
+.add-form input { transition: border-color .2s var(--ease-out), box-shadow .25s var(--ease-out); }
+.add-form input:focus { box-shadow: 0 0 0 3px rgba(17,17,17,.15); outline: none; }
+[contenteditable] { transition: background-color .2s var(--ease-out); }
+
+/* شريط إحصائيات صغير فوق الجدول (مش بيطبع) */
+.stats-bar {
+  max-width: 1100px; margin: 0 auto 10px;
+  display: flex; justify-content: center; gap: 18px; flex-wrap: wrap;
+  font-size: 14px; font-weight: bold; color: #333;
+}
+.stats-bar .num { display: inline-block; min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* دخول الصفحة/الجدول عند تبديل الصفحة أو الاتجاه */
+@keyframes poster-in {
+  from { opacity: 0; transform: translateY(10px) scale(.997); }
+  to { opacity: 1; transform: none; }
+}
+.poster.enter { animation: poster-in .38s var(--ease-out); }
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+tr.row-in, .shelf-card.row-in { animation: row-in .34s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
+@keyframes flash-new {
+  0% { background: #111; color: #fff; }
+  100% { background: transparent; color: inherit; }
+}
+.flash-new { animation: flash-new 1s var(--ease-out); }
+
+/* مقبض السحب لترتيب الأصناف (شاشة بس) */
+button.grip {
+  position: absolute; inset-inline-end: 1px; top: 50%; transform: translateY(-50%);
+  width: 18px; height: 30px; min-height: 0; padding: 0;
+  border: none; border-radius: 8px; background: transparent; color: #111;
+  font-size: 13px; line-height: 1; box-shadow: none; opacity: .32;
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+button.grip:active { cursor: grabbing; opacity: .85; transform: translateY(-50%) scale(1.12); }
+.shelf-card button.grip { top: 16px; inset-inline-end: 2px; }
+.tables td.name { padding-inline-end: 18px; }
+.dragging { opacity: .45; }
+.drop-target { outline: 3px dashed #111; outline-offset: -3px; }
+
+/* زر التنزيل: حالة تجهيز بشريط تقدم */
+#btn-download { position: relative; overflow: hidden; }
+#btn-download .dl-bar {
+  position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: 0;
+  background: #fff; transition: width .5s var(--ease-inout);
+}
+#btn-download.busy { pointer-events: none; opacity: .92; }
+#btn-download.busy .dl-bar { width: 88%; }
+#btn-download.done .dl-bar { width: 100%; transition-duration: .18s; }
+
+/* تنبيه صغير أسفل الشاشة */
+.toast {
+  position: fixed; inset-inline: 0; bottom: 22px; z-index: 60;
+  margin: 0 auto; width: fit-content; max-width: 92vw;
+  background: #111; color: #fff; font-weight: bold; font-size: 15px;
+  padding: 11px 20px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  opacity: 0; transform: translateY(16px) scale(.96); pointer-events: none;
+  transition: opacity .28s var(--ease-out), transform .38s var(--ease-spring);
+}
+.toast.show { opacity: 1; transform: none; }
+
+/* شريط التثبيت يطلع بنابض */
+.install-bar { transform: translateY(24px); opacity: 0; transition: transform .45s var(--ease-spring), opacity .3s var(--ease-out); }
+.install-bar.show { transform: none; opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001s !important; animation-delay: 0s !important;
+    transition-duration: .001s !important;
+  }
+}
+@media print {
+  .poster.enter, tr.row-in, .shelf-card.row-in, .flash-new { animation: none !important; }
+  .toast, .stats-bar, button.grip { display: none !important; }
+  .tables td.name { padding-inline-end: 3px; }
+}
+
+/* أيقونات نظيفة داخل الأزرار + CTA أوضح (إلهام عام من مراجع تصميم، رسم أصلي) */
+button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+button .ic { width: 20px; height: 20px; flex: 0 0 auto; }
+button.del, button.grip, #btn-install-close { display: block; }
+#btn-download { min-height: 56px; letter-spacing: .2px; }
+#btn-download .ic { width: 23px; height: 23px; }
+.add-form button.primary { min-height: 54px; }
+.toolbar, .pages-bar, .add-form { gap: 10px; }
+@media (max-width: 520px) {
+  .toolbar .group button, .pages-actions button { font-size: 14.5px; padding: 11px 6px; }
+  button .ic { width: 18px; height: 18px; }
+}
+@media print { button .ic { display: none; } }

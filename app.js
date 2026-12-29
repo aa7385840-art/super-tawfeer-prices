@@ -152,6 +152,101 @@ function formatPrice(p) {
   return Number.isInteger(n) ? String(n) : String(n).replace(/\.?0+$/, '');
 }
 
+/* ===== تفاعلات خفيفة: عدّ أرقام، تنبيه، سحب للترتيب ===== */
+const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let animateNextRender = false;
+
+/* عدّ الرقم من قيمة لقيمة بمنحنى خروج ناعم (فكرة NumberFlow، من غير مكتبة) */
+function animateNumber(el, from, to) {
+  if (!el || reducedMotion || from === null || to === null || from === to) {
+    if (el) el.textContent = formatPrice(to);
+    return;
+  }
+  const t0 = performance.now(), dur = 450;
+  function tick(t) {
+    const k = Math.min(1, (t - t0) / dur);
+    const eased = 1 - Math.pow(1 - k, 3); /* easeOutCubic قريب من --ease-out */
+    el.textContent = formatPrice(Math.round((from + (to - from) * eased) * 100) / 100);
+    if (k < 1) requestAnimationFrame(tick); else el.textContent = formatPrice(to);
+  }
+  requestAnimationFrame(tick);
+}
+
+let toastEl = null, toastTimer = null;
+function toast(msg) {
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'toast no-print';
+    toastEl.setAttribute('role', 'status');
+    document.body.appendChild(toastEl);
+  }
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+/* سحب بمقبض ⋮⋮ بس، عشان التعديل باللمس والتمرير ما يتكسروش (فكرة dnd kit) */
+function attachDrag(handle, sourceEl, index) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const items = page().items;
+    let targetIndex = null, targetEl = null;
+    sourceEl.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    function move(ev) {
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const cand = under && under.closest ? under.closest('[data-drag-index]') : null;
+      if (targetEl && targetEl !== cand) targetEl.classList.remove('drop-target');
+      targetEl = (cand && cand !== sourceEl) ? cand : null;
+      targetIndex = targetEl ? Number(targetEl.getAttribute('data-drag-index')) : null;
+      if (targetEl) targetEl.classList.add('drop-target');
+    }
+    function up() {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      sourceEl.classList.remove('dragging');
+      if (targetEl) targetEl.classList.remove('drop-target');
+      if (targetIndex !== null && targetIndex !== index && targetIndex >= 0 && targetIndex < items.length) {
+        const moved = items.splice(index, 1)[0];
+        items.splice(targetIndex, 0, moved);
+        saveState();
+        render();
+        toast('اتغيّر ترتيب الأصناف ✓');
+      }
+    }
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  /* ترتيب بالكيبورد: أسهم فوق/تحت والمقبض مركز عليه */
+  handle.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const items = page().items;
+    const to = index + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= items.length) return;
+    const moved = items.splice(index, 1)[0];
+    items.splice(to, 0, moved);
+    saveState();
+    render();
+    const grip = document.querySelector('[data-drag-index="' + to + '"] .grip');
+    if (grip) grip.focus();
+  });
+}
+
+function makeGrip(sourceEl, index, name) {
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'grip no-print';
+  grip.textContent = '⋮⋮';
+  grip.title = 'اسحب لترتيب الصنف';
+  grip.setAttribute('aria-label', 'ترتيب ' + name + ' — اسحب أو استخدم الأسهم');
+  attachDrag(grip, sourceEl, index);
+  return grip;
+}
+
 /* تقسيم الأصناف على جدولين في العرض: الأول على اليمين */
 function splitItems(items) {
   if (items.length <= 1) return [items, []];
@@ -175,6 +270,8 @@ function buildTable(rows, startIndex) {
   rows.forEach((item, i) => {
     const index = startIndex + i;
     const tr = document.createElement('tr');
+    tr.setAttribute('data-drag-index', index);
+    if (animateNextRender) { tr.className = 'row-in'; tr.style.setProperty('--i', Math.min(index, 14)); }
 
     const tdName = document.createElement('td');
     tdName.className = 'name';
@@ -199,10 +296,12 @@ function buildTable(rows, startIndex) {
         page().items.splice(index, 1);
         saveState();
         render();
+        toast('اتمسح الصنف');
       }
     });
     tdName.appendChild(nameSpan);
     tdName.appendChild(del);
+    tdName.appendChild(makeGrip(tr, index, item.name));
 
     const tdPrice = document.createElement('td');
     tdPrice.className = 'price';
@@ -221,8 +320,9 @@ function buildTable(rows, startIndex) {
       }
       const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
       if (!isNaN(v) && v >= 0) {
+        const oldPrice = page().items[index].price;
         page().items[index].price = v;
-        priceSpan.textContent = formatPrice(v);
+        animateNumber(priceSpan, oldPrice, v);
       } else {
         priceSpan.textContent = formatPrice(page().items[index].price);
       }
@@ -245,6 +345,8 @@ function buildTable(rows, startIndex) {
 function buildShelfCard(item, index) {
   const card = document.createElement('div');
   card.className = 'shelf-card';
+  card.setAttribute('data-drag-index', index);
+  if (animateNextRender) { card.classList.add('row-in'); card.style.setProperty('--i', Math.min(index, 14)); }
 
   const nameSpan = document.createElement('span');
   nameSpan.className = 'shelf-name';
@@ -269,6 +371,7 @@ function buildShelfCard(item, index) {
       page().items.splice(index, 1);
       saveState();
       render();
+      toast('اتمسح الكارت');
     }
   });
 
@@ -289,8 +392,9 @@ function buildShelfCard(item, index) {
     }
     const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
     if (!isNaN(v) && v >= 0) {
+      const oldPrice = page().items[index].price;
       page().items[index].price = v;
-      priceSpan.textContent = formatPrice(v);
+      animateNumber(priceSpan, oldPrice, v);
     } else {
       priceSpan.textContent = formatPrice(page().items[index].price);
     }
@@ -301,6 +405,7 @@ function buildShelfCard(item, index) {
 
   card.appendChild(nameSpan);
   card.appendChild(del);
+  card.appendChild(makeGrip(card, index, item.name));
   card.appendChild(priceDiv);
   return card;
 }
@@ -316,17 +421,41 @@ function renderTabs() {
     b.textContent = 'صفحة ' + (i + 1) + ': ' + pg.title;
     b.title = pg.title;
     b.addEventListener('click', () => {
+      if (state.active === i) return;
       state.active = i;
       saveState();
-      render();
+      render(true);
     });
+    if (i === state.active) requestAnimationFrame(() => b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' }));
     tabsEl.appendChild(b);
   });
   document.getElementById('btn-delete-page').disabled = state.pages.length <= 1;
 }
 
-function render() {
+let lastItemCount = null;
+function renderStats() {
+  const bar = document.getElementById('stats-bar');
+  if (!bar) return;
+  const count = page().items.length;
+  bar.innerHTML = '';
+  const a = document.createElement('span');
+  a.textContent = 'عدد الأصناف: ';
+  const num = document.createElement('span');
+  num.className = 'num';
+  a.appendChild(num);
+  const b = document.createElement('span');
+  b.textContent = 'الصفحة ' + (state.active + 1) + ' من ' + state.pages.length;
+  bar.appendChild(a);
+  bar.appendChild(b);
+  if (lastItemCount === null || lastItemCount === count) num.textContent = formatPrice(count);
+  else animateNumber(num, lastItemCount, count);
+  lastItemCount = count;
+}
+
+function render(animate) {
+  animateNextRender = !!animate && !reducedMotion;
   renderTabs();
+  renderStats();
   shopEl.textContent = page().shop;
   titleEl.textContent = page().title;
   posterEl.classList.toggle('landscape', page().orientation === 'landscape');
@@ -354,6 +483,12 @@ function render() {
   } else {
     tablesEl.appendChild(buildTable(page().items, 0));
   }
+  animateNextRender = false;
+  if (animate && !reducedMotion) {
+    posterEl.classList.remove('enter');
+    void posterEl.offsetWidth; /* إعادة تشغيل الحركة */
+    posterEl.classList.add('enter');
+  }
 }
 
 /* منع سطر جديد جوه النصوص القابلة للتعديل */
@@ -376,8 +511,8 @@ titleEl.addEventListener('blur', () => {
   renderTabs();
 });
 
-btnLandscape.addEventListener('click', () => { page().orientation = 'landscape'; saveState(); render(); });
-btnPortrait.addEventListener('click', () => { page().orientation = 'portrait'; saveState(); render(); });
+btnLandscape.addEventListener('click', () => { if (page().orientation !== 'landscape') { page().orientation = 'landscape'; saveState(); render(true); } });
+btnPortrait.addEventListener('click', () => { if (page().orientation !== 'portrait') { page().orientation = 'portrait'; saveState(); render(true); } });
 
 document.getElementById('add-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -394,6 +529,12 @@ document.getElementById('add-form').addEventListener('submit', e => {
   nameInput.value = '';
   priceInput.value = '';
   render();
+  const added = document.querySelector('[data-drag-index="' + (page().items.length - 1) + '"]');
+  if (added && !reducedMotion) {
+    added.classList.add('flash-new');
+    added.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  toast('اتضاف «' + name + '» ✓');
   nameInput.focus();
 });
 
@@ -401,7 +542,8 @@ document.getElementById('btn-add-page').addEventListener('click', () => {
   state.pages.push(newPage());
   state.active = state.pages.length - 1;
   saveState();
-  render();
+  render(true);
+  toast('اتعملت صفحة جديدة ✓');
 });
 
 document.getElementById('btn-delete-page').addEventListener('click', () => {
@@ -652,7 +794,18 @@ function downloadCanvas(canvas, suffix) {
     }, 'image/png');
   });
 }
-document.getElementById('btn-download').addEventListener('click', async () => {
+const btnDownload = document.getElementById('btn-download');
+btnDownload.insertAdjacentHTML('beforeend', '<span class="dl-bar" aria-hidden="true"></span>');
+const btnDownloadLabel = btnDownload.querySelector('.btn-label') || btnDownload.childNodes[0];
+function setDownloadState(mode) {
+  btnDownload.classList.toggle('busy', mode === 'busy');
+  btnDownload.classList.toggle('done', mode === 'done');
+  btnDownloadLabel.textContent = mode === 'busy' ? 'بيجهّز الصورة…' : (mode === 'done' ? 'تم التنزيل ✓' : 'تنزيل الصورة');
+  if (mode === 'done') setTimeout(() => setDownloadState('idle'), 1600);
+}
+btnDownload.addEventListener('click', async () => {
+  setDownloadState('busy');
+  try {
   if (page().kind === 'shelf') {
     /* الكروت بمقاسها الثابت ممكن تزيد عن صفحة A4، فتنزل صورة لكل صفحة */
     const geo = shelfGeometry(page().orientation === 'landscape');
@@ -662,17 +815,25 @@ document.getElementById('btn-download').addEventListener('click', async () => {
       const slice = page().items.slice(i * perPage, (i + 1) * perPage);
       const canvas = await renderPosterCanvas(slice);
       const ok = await downloadCanvas(canvas, totalPages > 1 ? '-صفحة-' + (i + 1) : '');
-      if (!ok) { alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
+      if (!ok) { setDownloadState('idle'); alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
       if (i < totalPages - 1) await new Promise(r => setTimeout(r, 600));
     }
+    setDownloadState('done');
+    toast(totalPages > 1 ? 'نزلت ' + totalPages + ' صور ✓' : 'نزلت الصورة ✓');
     return;
   }
   const canvas = await renderPosterCanvas();
   const ok = await downloadCanvas(canvas, '');
-  if (!ok) alert('حصلت مشكلة في عمل الصورة، جرّب تاني');
+  if (!ok) { setDownloadState('idle'); alert('حصلت مشكلة في عمل الصورة، جرّب تاني'); return; }
+  setDownloadState('done');
+  toast('نزلت الصورة ✓');
+  } catch (e) {
+    setDownloadState('idle');
+    alert('حصلت مشكلة في عمل الصورة، جرّب تاني');
+  }
 });
 
-render();
+render(true);
 
 /* ---------------- تثبيت التطبيق (PWA) ---------------- */
 if ('serviceWorker' in navigator) {
