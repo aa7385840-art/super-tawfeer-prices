@@ -497,7 +497,7 @@ button.tpl-ed-restore { min-height: 48px; font-size: 15px; color: #b00000; borde
 .color-dot.active{box-shadow:0 0 0 3px #111}
 .bw-btn{padding:8px 16px;border:2px solid #111;background:#fff;color:#111;border-radius:10px;font-weight:800;cursor:pointer;font-family:inherit}
 .bw-btn.active{background:#111;color:#fff}
-.tables.labels-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.tables.labels-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .label-card{position:relative;background:#fff;border:1.5px dashed #999;padding:10px 12px;min-height:118px}
 .label-top{display:flex;justify-content:space-between;align-items:flex-start;direction:ltr}
 .label-logo{width:46%;max-width:150px;height:auto}
@@ -508,6 +508,6 @@ button.tpl-ed-restore { min-height: 48px; font-size: 15px; color: #b00000; borde
 .label-name{color:var(--lc);font-weight:900;font-size:clamp(19px,3.6vw,29px);text-align:right;border-top:1px solid #bbb;margin-top:6px;padding-top:4px}
 .label-sub{color:#777;font-size:clamp(14px,2.6vw,19px);text-align:right;min-height:1em}
 .label-card .del{position:absolute;top:2px;inset-inline-start:2px}
-@media print{.tables.labels-grid{grid-template-columns:repeat(auto-fill,45mm);justify-content:center}.label-card{width:45mm;height:35mm;min-height:35mm;box-sizing:border-box;page-break-inside:avoid}}
+@media print{.tables.labels-grid{display:flex;flex-wrap:wrap;gap:3mm;justify-content:flex-start}.label-card{width:4.5cm;height:3.5cm;min-height:3.5cm;flex:0 0 auto;box-sizing:border-box;page-break-inside:avoid;break-inside:avoid;padding:2mm 1.5mm}.label-name{font-size:13pt}.label-price{font-size:22pt}}
 
 body.on-labels .poster-foot{display:none}
