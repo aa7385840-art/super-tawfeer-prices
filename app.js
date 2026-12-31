@@ -74,7 +74,8 @@ function cloneShelfDefaults() {
 
 /* تبويب «أسعار أرفف خيرها»: أسعار منتجات خيرها من ملف Ahmed، بنفس شكل الأرفف */
 const KHAYRAHA_SHELF_DEFAULTS = {
-  kind: 'shelf',
+  kind: 'labels',
+  color: 'color',
   shop: 'سوبر توفير',
   title: 'أسعار أرفف خيرها',
   orientation: 'portrait',
@@ -489,11 +490,12 @@ function loadState() {
         khayrahaAdded = true;
       }
       let labelsAdded = s.labelsAdded === true;
-      if (!labelsAdded && !pages.some(pg => pg.kind === 'labels')) {
+      if (!labelsAdded && !pages.some(pg => pg.title === 'سوبر توفير ألوان')) {
         const at = pages.findIndex(pg => pg.title === 'أسعار أرفف خيرها');
         if (at >= 0) pages.splice(at + 1, 0, cloneLabelsDefaults()); else pages.push(cloneLabelsDefaults());
         labelsAdded = true;
       }
+      pages.forEach(pg => { if (pg.title === 'أسعار أرفف خيرها') { pg.kind = 'labels'; if (!pg.color) pg.color = 'color'; } });
       return { pages, active, shelfAdded, khayrahaAdded, labelsAdded, offersAdded, templatesAdded, drinksRestored };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
