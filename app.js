@@ -1838,6 +1838,53 @@ function drawShelfGrid(ctx, items, x, y, w, h) {
 }
 
 
+
+/* رسم لافتات «سوبر توفير ألوان» في صورة التصدير: صفحة قص،
+   كل لافتة 4.5×3.5سم بنفس شكلها، من غير شريط علوي */
+async function drawLabelsGrid(ctx, items, x, y, w, h) {
+  const { cols } = shelfLayout(w, h);
+  const gridW = cols * SHELF_CARD_W + (cols - 1) * SHELF_GAP;
+  const startX = x + (w - gridW) / 2;
+  let logoOk = false;
+  try { if (!logoEl.complete) await logoEl.decode(); logoOk = true; } catch (e) {}
+  items.forEach((item, i) => {
+    const col = i % cols;
+    const cx = startX + gridW - SHELF_CARD_W - col * (SHELF_CARD_W + SHELF_GAP);
+    const cy = y + Math.floor(i / cols) * (SHELF_CARD_H + SHELF_GAP);
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+    ctx.strokeRect(cx, cy, SHELF_CARD_W, SHELF_CARD_H); ctx.setLineDash([]);
+    if (logoOk) {
+      const ratio = logoEl.naturalWidth / logoEl.naturalHeight || 2.2;
+      const lw = 118, lh = lw / ratio;
+      ctx.save();
+      if (page().color === 'bw') ctx.filter = 'grayscale(1)';
+      ctx.drawImage(logoEl, cx + 10, cy + 8, lw, lh);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.font = '900 64px Tahoma, Arial, sans-serif';
+    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W - 34, cy + 52);
+    ctx.font = '900 26px Tahoma, Arial, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('.00', cx + SHELF_CARD_W - 30, cy + 30);
+    ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
+    ctx.fillText('ج.م', cx + 128, cy + 78);
+    ctx.strokeStyle = '#bbb'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx + 12, cy + 98); ctx.lineTo(cx + SHELF_CARD_W - 12, cy + 98); ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.textAlign = 'right';
+    let px = 34;
+    ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
+    while (px > 16 && ctx.measureText(item.name).width > SHELF_CARD_W - 20) {
+      px -= 2; ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
+    }
+    ctx.fillText(item.name, cx + SHELF_CARD_W - 12, cy + 132);
+    if (item.sub) {
+      ctx.fillStyle = '#777'; ctx.font = '24px Tahoma, Arial, sans-serif';
+      ctx.fillText(item.sub, cx + SHELF_CARD_W - 12, cy + 172);
+    }
+  });
+}
+
 /* هندسة صفحة الأرفف في الصورة: هوامش أضيق وشريط علوي أقصر
    عشان كروت 4.5×3.5سم تدخل 4 في الصف بالطول */
 function shelfGeometry(landscape) {
@@ -1871,6 +1918,10 @@ async function renderPosterCanvas(shelfItems, listItems, pageLabel) {
   ctx.lineWidth = 2;
   ctx.strokeRect(margin + 12, margin + 12, W - (margin + 12) * 2, H - (margin + 12) * 2);
 
+  if (page().kind === 'labels') {
+    await drawLabelsGrid(ctx, shelfItems || page().items, 58, 58, W - 116, H - 116);
+    return canvas;
+  }
   const shelf = page().kind === 'shelf';
   const geo = shelf ? shelfGeometry(landscape) : null;
   const innerX = shelf ? geo.innerX : margin + 34;
@@ -1945,7 +1996,7 @@ async function renderPosterCanvas(shelfItems, listItems, pageLabel) {
   ctx.fillStyle = '#111';
   ctx.font = 'bold ' + (shelf ? 40 : 48) + 'px Tahoma, Arial, sans-serif';
   ctx.textAlign = 'center';
-  if (page().kind !== 'labels') ctx.fillText(FOOTER_TEXT, W / 2, shelf ? H - 88 : H - margin - 72);
+  if (false) ctx.fillText(FOOTER_TEXT, W / 2, shelf ? H - 88 : H - margin - 72);
 
   return canvas;
 }
@@ -1980,10 +2031,10 @@ function setDownloadState(mode) {
 btnDownload.addEventListener('click', async () => {
   setDownloadState('busy');
   try {
-  if (page().kind === 'shelf') {
+  if (page().kind === 'shelf' || page().kind === 'labels') {
     /* الكروت بمقاسها الثابت ممكن تزيد عن صفحة A4، فتنزل صورة لكل صفحة */
     const geo = shelfGeometry(page().orientation === 'landscape');
-    const { perPage } = shelfLayout(geo.innerW, geo.availH);
+    const { perPage } = page().kind === 'labels' ? shelfLayout(1240 - 116, 1754 - 116) : shelfLayout(geo.innerW, geo.availH);
     const totalPages = Math.max(1, Math.ceil(page().items.length / perPage));
     for (let i = 0; i < totalPages; i++) {
       const slice = page().items.slice(i * perPage, (i + 1) * perPage);

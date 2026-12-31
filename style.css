@@ -510,7 +510,7 @@ button.tpl-ed-restore { min-height: 48px; font-size: 15px; color: #b00000; borde
 .label-card .del{position:absolute;top:2px;inset-inline-start:2px}
 @media print{.tables.labels-grid{display:flex;flex-wrap:wrap;gap:3mm;justify-content:flex-start}.label-card{width:4.5cm;height:3.5cm;min-height:3.5cm;flex:0 0 auto;box-sizing:border-box;page-break-inside:avoid;break-inside:avoid;padding:2mm 1.5mm}.label-name{font-size:13pt}.label-price{font-size:22pt}}
 
-body.on-labels .poster-foot{display:none}
+.poster-foot{display:none!important}
 
 .label-card{min-width:0;overflow:hidden}
 .label-price{font-size:clamp(24px,5vw,54px)}
