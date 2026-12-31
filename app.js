@@ -267,6 +267,117 @@ function cloneTemplatesDefaults() {
   return JSON.parse(JSON.stringify(TEMPLATES_DEFAULTS));
 }
 
+
+/* تبويب «سوبر توفير ألوان»: لافتات أرفف 2026 بنفس شكلها، قابلة للتعديل،
+   وخيار لون فوق يلوّن كل اللافتات أو أبيض وأسود */
+const LABELS_DEFAULTS = {
+  kind: 'labels', shop: 'سوبر توفير', title: 'سوبر توفير ألوان',
+  orientation: 'portrait', color: '#111111',
+  items: [
+    { name: 'كافي بريك 2 في 1', sub: '', price: 65 },
+    { name: 'فيتراك', sub: '450 جرام', price: 48 },
+    { name: 'دومتي بلس', sub: 'نص', price: 54 },
+    { name: 'دومتي بلس', sub: 'ربع', price: 28 },
+    { name: 'كابر ربع فيتا', sub: '', price: 15 },
+    { name: 'امتنان', sub: 'كيلو', price: 220 },
+    { name: 'عبور جولد', sub: 'نص', price: 85 },
+    { name: 'عرب لاند', sub: '', price: 28 },
+    { name: 'بوادي', sub: 'ربع', price: 55 },
+    { name: 'بوادي', sub: 'نص', price: 100 },
+    { name: 'رشيدي', sub: 'كيلو', price: 140 },
+    { name: 'ميرو', sub: 'ك 2', price: 110 },
+    { name: 'ماكس تيلا', sub: 'ربع', price: 30 },
+    { name: 'ماكس', sub: 'نص', price: 55 },
+    { name: 'ماكس', sub: 'كيلو', price: 95 },
+    { name: 'حلواني', sub: 'ربع', price: 50 },
+    { name: 'رشيدي', sub: 'ربع', price: 55 },
+    { name: 'مثلثات', sub: 'قطعة 32', price: 60 },
+    { name: 'مثلثات', sub: 'قطعة 24', price: 40 },
+    { name: 'مثلثات فردي', sub: 'فردي', price: 15 },
+    { name: 'الحلوبه كيري', sub: '', price: 20 },
+    { name: 'مثلثات طعمه', sub: '', price: 40 },
+    { name: 'مثلثات ابو الولد', sub: '', price: 35 },
+    { name: 'مثلثات بندا', sub: '', price: 28 },
+    { name: 'طحينه الربيع', sub: 'نص', price: 100 },
+    { name: 'تونه قطع ليو', sub: '', price: 40 },
+    { name: 'سحلب', sub: '', price: 35 },
+    { name: 'زيت شركه', sub: 'لتر', price: 100 },
+    { name: 'سمنه الشمس', sub: 'ك 2', price: 180 },
+    { name: 'سمنه بلدي وطنيه', sub: 'ك 1', price: 100 },
+    { name: 'بيف كونري', sub: '', price: 145 },
+    { name: 'شاي لبتون', sub: 'ربع', price: 60 },
+    { name: 'ينسون', sub: 'فتله 50', price: 55 },
+    { name: 'ينسون', sub: 'فتله 20', price: 25 },
+    { name: 'صني 4 ونص', sub: '', price: 440 },
+    { name: 'عرض كاتشب رباعي', sub: '', price: 110 },
+    { name: 'رويال', sub: 'فتله 12', price: 15 },
+    { name: 'شاي أخضر فتله', sub: '', price: 45 },
+    { name: 'شاي لبتون فتله', sub: '', price: 40 },
+    { name: 'شاي عروسه', sub: '100 جرام', price: 23 },
+    { name: 'عسل مورانا', sub: '450 جرام', price: 40 },
+    { name: 'ذبده فول سوداني', sub: '', price: 130 },
+    { name: 'اسبريد بوادي', sub: 'ربع', price: 65 },
+    { name: 'اسبريد بوادي', sub: '160 جرام', price: 40 },
+    { name: 'اسبريدي رشيدي', sub: '300 جرام', price: 65 },
+    { name: 'دومتي جولد', sub: 'نص', price: 85 },
+    { name: 'كاتشب هاينز', sub: 'صغير', price: 30 },
+    { name: 'هاينز', sub: 'كبير', price: 50 },
+    { name: 'مايونيز', sub: 'صغير', price: 30 },
+    { name: 'مايونيز', sub: 'كبير', price: 55 },
+    { name: 'صوص برجر هاينز', sub: '', price: 60 },
+    { name: 'كاتشب جود', sub: 'كبير', price: 50 },
+    { name: 'مايونيز جود', sub: 'كبير', price: 65 },
+    { name: 'باربكيو هاينز', sub: '', price: 30 },
+    { name: 'امتنان', sub: 'نص', price: 135 },
+    { name: 'امتنان', sub: 'ربع', price: 75 },
+    { name: 'عسل وزاره', sub: 'كيلو', price: 55 },
+    { name: 'تونه مفتت', sub: '140 جرام', price: 35 },
+    { name: 'صن شاين قطع', sub: '', price: 68 },
+    { name: 'صن شاين مفتت', sub: '', price: 45 },
+    { name: 'توليدو قطع', sub: '', price: 50 },
+    { name: 'عافيه قطعه واحده', sub: '', price: 73 },
+    { name: 'عرض ميرو أعشاب', sub: '', price: 60 },
+    { name: 'خل هاينز', sub: '', price: 25 },
+    { name: 'مكرونه لمتنا ك', sub: '', price: 32 },
+    { name: 'لمتنا', sub: '400 جرام', price: 15 },
+    { name: 'شيدر', sub: 'كيلو', price: 55 },
+    { name: 'دقيق الكوثر', sub: '', price: 27 },
+    { name: 'برطمان بسمتي طويل', sub: '', price: 100 },
+    { name: 'بهنساوي 100 جرام ساده', sub: '', price: 65 },
+    { name: 'بهنساوي محوج', sub: '100 جرام', price: 75 },
+    { name: 'بهنساوي ساده', sub: 'ص', price: 25 },
+    { name: 'بهنساوي محوج', sub: 'ص', price: 30 },
+    { name: 'ابو عوف 40 جرام ساده', sub: '', price: 40 },
+    { name: 'ابو عوف 40 جرام محوج', sub: '', price: 50 },
+    { name: 'تلقيمه ساده', sub: '', price: 9 },
+    { name: 'تلقيمه محوج', sub: '', price: 10 },
+    { name: 'كاكاو كرونا', sub: '', price: 25 },
+    { name: 'كافي ميكس', sub: 'كبير', price: 75 },
+    { name: 'كافي ميكس', sub: 'صغير', price: 40 },
+    { name: 'حليب مراعي', sub: 'لتر', price: 55 },
+    { name: 'حليب جهينه', sub: 'لتر', price: 55 },
+    { name: 'شاي الكابوس', sub: 'ربع', price: 75 },
+    { name: 'الكابوس', sub: '100 جرام', price: 40 },
+    { name: 'زيت رمانه', sub: '900 م', price: 80 },
+    { name: 'زيت ظاظا', sub: '700 م', price: 65 },
+    { name: 'علبه ملح النور ك', sub: '', price: 20 },
+    { name: 'زيت اسيل بكر', sub: 'نص', price: 200 },
+    { name: 'زيت اسيل ربع بكر', sub: '', price: 110 },
+    { name: 'سيناوي', sub: 'نص', price: 85 },
+    { name: 'عسل وزاره', sub: 'نص', price: 30 },
+    { name: 'عسل جبلي', sub: 'كيلو', price: 60 },
+    { name: 'كاتشب شيفي', sub: '340 جرام', price: 40 },
+    { name: 'دقيق سنبله كامل الحبه', sub: '', price: 50 },
+    { name: 'زيت صولو', sub: '900 م', price: 85 },
+    { name: 'خل وادي فود', sub: 'لتر', price: 25 },
+    { name: 'كيك دريم', sub: '', price: 60 },
+    { name: 'صلصه قها', sub: '', price: 20 },
+    { name: 'صن شاين مفتت حار', sub: '', price: 45 },
+    { name: 'سفانه قطع', sub: '140 جرام', price: 50 }
+  ]
+};
+function cloneLabelsDefaults() { return JSON.parse(JSON.stringify(LABELS_DEFAULTS)); }
+
 function cloneDefaults() {
   return JSON.parse(JSON.stringify(DEFAULTS));
 }
@@ -286,13 +397,15 @@ function normalizePage(s) {
   }
   if (!s || !Array.isArray(s.items)) return cloneDefaults();
   const shelf = s.kind === 'shelf';
+  const labels = s.kind === 'labels';
   const offers = s.kind === 'offers';
-  const base = shelf ? SHELF_DEFAULTS : (offers ? OFFERS_DEFAULTS : DEFAULTS);
+  const base = labels ? LABELS_DEFAULTS : (shelf ? SHELF_DEFAULTS : (offers ? OFFERS_DEFAULTS : DEFAULTS));
   return {
-    kind: shelf ? 'shelf' : (offers ? 'offers' : 'list'),
+    kind: labels ? 'labels' : (shelf ? 'shelf' : (offers ? 'offers' : 'list')),
+    color: typeof s.color === 'string' && s.color ? s.color : '#111111',
     shop: typeof s.shop === 'string' && s.shop.trim() ? s.shop : base.shop,
     title: typeof s.title === 'string' && s.title.trim() ? s.title : base.title,
-    orientation: s.orientation === 'portrait' ? 'portrait' : (shelf && s.orientation !== 'landscape' ? 'portrait' : 'landscape'),
+    orientation: s.orientation === 'portrait' ? 'portrait' : ((shelf || labels) && s.orientation !== 'landscape' ? 'portrait' : 'landscape'),
     items: s.items
       .filter(it => it && typeof it.name === 'string')
       .map(it => {
@@ -301,6 +414,7 @@ function normalizePage(s) {
           price: (it.price === null || it.price === '' || it.price === undefined) ? null : (Number(it.price) || 0)
         };
         const old = Number(it.oldPrice);
+        if (typeof it.sub === 'string' && it.sub) item.sub = it.sub;
         if (it.oldPrice !== null && it.oldPrice !== '' && it.oldPrice !== undefined && !isNaN(old) && old > 0) item.oldPrice = old;
         return item;
       })
@@ -320,7 +434,7 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneLabelsDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, labelsAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
@@ -373,15 +487,21 @@ function loadState() {
         else pages.push(cloneKhayrahaShelfDefaults());
         khayrahaAdded = true;
       }
-      return { pages, active, shelfAdded, khayrahaAdded, offersAdded, templatesAdded, drinksRestored };
+      let labelsAdded = s.labelsAdded === true;
+      if (!labelsAdded && !pages.some(pg => pg.kind === 'labels')) {
+        const at = pages.findIndex(pg => pg.title === 'أسعار أرفف خيرها');
+        if (at >= 0) pages.splice(at + 1, 0, cloneLabelsDefaults()); else pages.push(cloneLabelsDefaults());
+        labelsAdded = true;
+      }
+      return { pages, active, shelfAdded, khayrahaAdded, labelsAdded, offersAdded, templatesAdded, drinksRestored };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
     if (s && Array.isArray(s.items)) {
-      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneLabelsDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, labelsAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     }
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneLabelsDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, labelsAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   } catch (e) {
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneLabelsDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, labelsAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   }
 }
 
@@ -630,6 +750,80 @@ function buildTable(rows, startIndex) {
   return table;
 }
 
+
+
+/* شريط خيارات الألوان فوق البرنامج لتبويب اللافتات */
+const LABEL_COLORS = ['#111111','#c81e1e','#14823c','#145ac8','#f08200','#8228b4','#b48212'];
+let colorBarEl = null;
+function renderColorBar() {
+  if (!colorBarEl) {
+    colorBarEl = document.createElement('div');
+    colorBarEl.className = 'color-bar no-print';
+    tablesEl.parentNode.insertBefore(colorBarEl, tablesEl);
+  }
+  colorBarEl.innerHTML = '';
+  if (page().kind !== 'labels') { colorBarEl.style.display = 'none'; return; }
+  colorBarEl.style.display = 'flex';
+  const lab = document.createElement('span'); lab.textContent = 'أيقونة سوبر توفير:'; colorBarEl.appendChild(lab);
+  const col = document.createElement('button'); col.type = 'button'; col.className = 'bw-btn';
+  col.textContent = 'ملونة';
+  if (page().color !== 'bw') col.classList.add('active');
+  col.addEventListener('click', () => { page().color = 'color'; saveState(); render(); });
+  colorBarEl.appendChild(col);
+  const bw = document.createElement('button'); bw.type = 'button'; bw.className = 'bw-btn';
+  bw.textContent = 'أبيض وأسود';
+  if (page().color === 'bw') bw.classList.add('active');
+  bw.addEventListener('click', () => { page().color = 'bw'; saveState(); render(); });
+  colorBarEl.appendChild(bw);
+}
+
+/* لافتة رف بنفس شكل ملف «لافتات أرفف 2026»: لوجو، سعر كبير، اسم ووصف، وكلها قابلة للتعديل */
+function buildLabelCard(item, index) {
+  const bw = page().color === 'bw';
+  const color = '#111111'; /* الرقم والصنف أبيض وأسود دايمًا، الملون اللوجو بس */
+  const card = document.createElement('div');
+  card.className = 'label-card' + (bw ? ' bw' : '');
+  card.style.setProperty('--lc', color);
+  card.setAttribute('data-drag-index', index);
+  const top = document.createElement('div'); top.className = 'label-top';
+  const logo = document.createElement('img'); logo.className = 'label-logo'; logo.alt = 'سوبر توفير';
+  const mainLogo = document.getElementById('logo'); if (mainLogo) logo.src = mainLogo.src;
+  const priceWrap = document.createElement('div'); priceWrap.className = 'label-price';
+  const priceSpan = document.createElement('span'); priceSpan.contentEditable = 'true'; priceSpan.spellcheck = false;
+  priceSpan.title = 'دوس للتعديل'; priceSpan.setAttribute('inputmode', 'decimal');
+  priceSpan.textContent = formatPrice(item.price);
+  priceSpan.addEventListener('blur', () => {
+    const v = parseFloat(priceSpan.textContent.replace(/[^\d.]/g, ''));
+    if (!isNaN(v) && v >= 0) page().items[index].price = v;
+    priceSpan.textContent = formatPrice(page().items[index].price); saveState();
+  });
+  const cents = document.createElement('sup'); cents.textContent = '.00';
+  const cur = document.createElement('span'); cur.className = 'label-cur'; cur.textContent = 'ج.م';
+  priceWrap.appendChild(cur); priceWrap.appendChild(priceSpan); priceWrap.appendChild(cents);
+  top.appendChild(logo); top.appendChild(priceWrap);
+  const nameSpan = document.createElement('div'); nameSpan.className = 'label-name';
+  nameSpan.contentEditable = 'true'; nameSpan.spellcheck = false; nameSpan.title = 'دوس للتعديل';
+  nameSpan.textContent = item.name;
+  nameSpan.addEventListener('blur', () => {
+    const v = nameSpan.textContent.trim();
+    if (v) page().items[index].name = v; else nameSpan.textContent = page().items[index].name;
+    saveState();
+  });
+  const subSpan = document.createElement('div'); subSpan.className = 'label-sub';
+  subSpan.contentEditable = 'true'; subSpan.spellcheck = false; subSpan.title = 'دوس للتعديل';
+  subSpan.textContent = item.sub || '';
+  subSpan.addEventListener('blur', () => { page().items[index].sub = subSpan.textContent.trim(); saveState(); });
+  const del = document.createElement('button'); del.type = 'button'; del.className = 'del no-print';
+  del.textContent = '×'; del.title = 'مسح اللافتة';
+  del.addEventListener('click', () => {
+    if (confirm('مسح لافتة «' + page().items[index].name + '»؟')) {
+      page().items.splice(index, 1); saveState(); render(); toast('اتمسحت اللافتة');
+    }
+  });
+  card.appendChild(top); card.appendChild(nameSpan); card.appendChild(subSpan);
+  card.appendChild(del); card.appendChild(makeGrip(card, index, item.name));
+  return card;
+}
 
 /* شبكة استيكرات أسعار الأرفف: 4 كروت في الصف، خط سميك */
 function buildShelfCard(item, index) {
@@ -1339,6 +1533,7 @@ const tabsEl = document.getElementById('page-tabs');
    يكتبه المستخدم بيظهر زي ما هو (وبيتقص بصريًا لو طويل أوي) */
 function tabLabel(pg) {
   if (pg.kind === 'shelf') return pg.title === 'أسعار أرفف خيرها' ? 'أسعار أرفف خيرها' : 'أسعار الأرفف';
+  if (pg.kind === 'labels') return 'سوبر توفير ألوان';
   if (pg.kind === 'offers') return 'عروض';
   if (pg.kind === 'templates') return 'نماذج';
   if (pg.title === DEFAULTS.title) return 'المشروبات';
@@ -1412,9 +1607,14 @@ function render(animate) {
   posterEl.classList.toggle('offers', page().kind === 'offers');
   tablesEl.innerHTML = '';
   tablesEl.classList.toggle('shelf-grid', page().kind === 'shelf');
+  tablesEl.classList.toggle('labels-grid', page().kind === 'labels');
+  document.body.classList.toggle('on-labels', page().kind === 'labels');
+  renderColorBar();
   tablesEl.classList.toggle('templates-grid', page().kind === 'templates');
   if (page().kind === 'templates') {
     renderTemplates();
+  } else if (page().kind === 'labels') {
+    page().items.forEach((item, i) => tablesEl.appendChild(buildLabelCard(item, i)));
   } else if (page().kind === 'shelf') {
     if (!page().items.length) {
       const empty = document.createElement('p');
@@ -1509,9 +1709,10 @@ document.getElementById('btn-delete-page').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
-    state.pages[state.active] = page().kind === 'templates' ? cloneTemplatesDefaults()
+    state.pages[state.active] = page().kind === 'labels' ? cloneLabelsDefaults()
+      : (page().kind === 'templates' ? cloneTemplatesDefaults()
       : (page().kind === 'shelf' ? (page().title === 'أسعار أرفف خيرها' ? cloneKhayrahaShelfDefaults() : cloneShelfDefaults())
-        : (page().kind === 'offers' ? cloneOffersDefaults() : cloneDefaults()));
+        : (page().kind === 'offers' ? cloneOffersDefaults() : cloneDefaults())));
     saveState();
     render();
   }
@@ -1744,7 +1945,7 @@ async function renderPosterCanvas(shelfItems, listItems, pageLabel) {
   ctx.fillStyle = '#111';
   ctx.font = 'bold ' + (shelf ? 40 : 48) + 'px Tahoma, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(FOOTER_TEXT, W / 2, shelf ? H - 88 : H - margin - 72);
+  if (page().kind !== 'labels') ctx.fillText(FOOTER_TEXT, W / 2, shelf ? H - 88 : H - margin - 72);
 
   return canvas;
 }
