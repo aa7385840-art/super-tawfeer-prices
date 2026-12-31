@@ -71,6 +71,64 @@ function cloneShelfDefaults() {
   return JSON.parse(JSON.stringify(SHELF_DEFAULTS));
 }
 
+/* تبويب «أسعار أرفف خيرها»: أسعار منتجات خيرها من ملف Ahmed، بنفس شكل الأرفف */
+const KHAYRAHA_SHELF_DEFAULTS = {
+  kind: 'shelf',
+  shop: 'سوبر توفير',
+  title: 'أسعار أرفف خيرها',
+  orientation: 'portrait',
+  items: [
+    { name: 'سكر 1 كجم', price: 25 },
+    { name: 'أرز أبيض 1 كجم عريض', price: 33 },
+    { name: 'أرز أبيض 1 كجم رفيع', price: 26 },
+    { name: 'أرز أبيض 3 كجم رفيع', price: 75 },
+    { name: 'أرز أبيض 5 كجم رفيع', price: 125 },
+    { name: 'دقيق 1 كجم', price: 24 },
+    { name: 'زيت 1 لتر', price: 89 },
+    { name: 'زيت 900 ملي', price: 79 },
+    { name: 'زيت 700 ملي', price: 63 },
+    { name: 'خل 1 لتر', price: 15 },
+    { name: 'بطاطس 2.5 كيلو', price: 125 },
+    { name: 'بطاطس 1 كيلو', price: 60 },
+    { name: 'ذرة فشار', price: 26 },
+    { name: 'حمص الشام', price: 32 },
+    { name: 'فول بلدي', price: 26 },
+    { name: 'لوبيا', price: 30 },
+    { name: 'فاصوليا', price: 33 },
+    { name: 'عدس', price: 26 },
+    { name: 'عدس بجبه', price: 25 },
+    { name: 'بامية وسط', price: 25 },
+    { name: 'ملوخية', price: 20 },
+    { name: 'بسلة سادة', price: 26 },
+    { name: 'بسلة بالجزر', price: 24 },
+    { name: 'خضار مشكل', price: 22 },
+    { name: 'ورق عنب', price: 28 },
+    { name: 'مكرونة فرن 350 جرام', price: 10 },
+    { name: 'مكرونة خواتم 350 جرام', price: 10 },
+    { name: 'مكرونة مرمرية 350 جرام', price: 10 },
+    { name: 'مكرونة هلالية 350 جرام', price: 10 },
+    { name: 'مكرونة سباجتي 350 جرام', price: 10 },
+    { name: 'شعرية 350 جرام', price: 10 },
+    { name: 'مكرونة لسان 350 جرام', price: 10 },
+    { name: 'مكرونة فرن 1 كيلو', price: 27 },
+    { name: 'مكرونة خواتم 1 كيلو', price: 27 },
+    { name: 'مكرونة مرمرية 1 كيلو', price: 27 },
+    { name: 'مكرونة هلالية 1 كيلو', price: 27 },
+    { name: 'مكرونة سباجتي 1 كيلو', price: 27 },
+    { name: 'شعرية 1 كيلو', price: 27 },
+    { name: 'صلصة 280 جرام', price: 13 },
+    { name: 'صلصة 400 جرام صفيح', price: 28 },
+    { name: 'ملح 200 جرام', price: 2 },
+    { name: 'ملح 400 جرام', price: 4 },
+    { name: 'شاي 40 جرام', price: 9 },
+    { name: 'بلح 1 كيلو', price: 28 }
+  ]
+};
+
+function cloneKhayrahaShelfDefaults() {
+  return JSON.parse(JSON.stringify(KHAYRAHA_SHELF_DEFAULTS));
+}
+
 /* صفحة «عروض»: أصناف وأسعار من صور العروض، قابلة للتعديل زي باقي الصفحات.
    oldPrice هو السعر قبل الخصم وبيظهر مشطوب جنب كلمة «بدل»، وقابل للتعديل
    أو المسح بالدوس عليه، وممكن يتضاف لأي صنف من زر «+ بدل» أو من نموذج الإضافة. */
@@ -262,7 +320,7 @@ function newPage() {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    if (!raw) return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     const s = JSON.parse(raw);
     /* الشكل الجديد: صفحات متعددة */
     if (s && Array.isArray(s.pages) && s.pages.length) {
@@ -308,15 +366,22 @@ function loadState() {
         }
         drinksRestored = true;
       }
-      return { pages, active, shelfAdded, offersAdded, templatesAdded, drinksRestored };
+      let khayrahaAdded = s.khayrahaAdded === true;
+      if (!khayrahaAdded && !pages.some(pg => pg.title === 'أسعار أرفف خيرها')) {
+        const shelfAt = pages.findIndex(pg => pg.kind === 'shelf');
+        if (shelfAt >= 0) pages.splice(shelfAt + 1, 0, cloneKhayrahaShelfDefaults());
+        else pages.push(cloneKhayrahaShelfDefaults());
+        khayrahaAdded = true;
+      }
+      return { pages, active, shelfAdded, khayrahaAdded, offersAdded, templatesAdded, drinksRestored };
     }
     /* الشكل القديم: قائمة واحدة — تتحول تلقائيًا لصفحة أولى من غير ما تضيع */
     if (s && Array.isArray(s.items)) {
-      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+      return { pages: [normalizePage(s), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
     }
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   } catch (e) {
-    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
+    return { pages: [cloneDefaults(), cloneShelfDefaults(), cloneKhayrahaShelfDefaults(), cloneOffersDefaults(), cloneTemplatesDefaults()], active: 0, shelfAdded: true, khayrahaAdded: true, offersAdded: true, templatesAdded: true, drinksRestored: true };
   }
 }
 
@@ -1273,7 +1338,7 @@ const tabsEl = document.getElementById('page-tabs');
 /* اسم قصير واضح للتبويب: العناوين الافتراضية الطويلة بتتختصر، وأي عنوان
    يكتبه المستخدم بيظهر زي ما هو (وبيتقص بصريًا لو طويل أوي) */
 function tabLabel(pg) {
-  if (pg.kind === 'shelf') return 'أسعار الأرفف';
+  if (pg.kind === 'shelf') return pg.title === 'أسعار أرفف خيرها' ? 'أسعار أرفف خيرها' : 'أسعار الأرفف';
   if (pg.kind === 'offers') return 'عروض';
   if (pg.kind === 'templates') return 'نماذج';
   if (pg.title === DEFAULTS.title) return 'المشروبات';
@@ -1445,7 +1510,7 @@ document.getElementById('btn-delete-page').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', () => {
   if (confirm('إرجاع الصفحة المفتوحة للقائمة الأصلية ومسح تعديلاتها؟')) {
     state.pages[state.active] = page().kind === 'templates' ? cloneTemplatesDefaults()
-      : (page().kind === 'shelf' ? cloneShelfDefaults()
+      : (page().kind === 'shelf' ? (page().title === 'أسعار أرفف خيرها' ? cloneKhayrahaShelfDefaults() : cloneShelfDefaults())
         : (page().kind === 'offers' ? cloneOffersDefaults() : cloneDefaults()));
     saveState();
     render();
