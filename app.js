@@ -1866,27 +1866,27 @@ async function drawLabelsGrid(ctx, items, x, y, w, h) {
       ctx.restore();
     }
     ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'center';
     ctx.font = '900 64px Tahoma, Arial, sans-serif';
-    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W - 56, cy + 52);
+    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W / 2 + 18, cy + 52);
     ctx.font = '900 26px Tahoma, Arial, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('.00', cx + SHELF_CARD_W - 52, cy + 30);
+    ctx.fillText('.00', cx + SHELF_CARD_W / 2 + 18 + ctx.measureText(formatPrice(item.price)).width / 2 + 4, cy + 30);
     ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
     ctx.direction = 'rtl'; ctx.textAlign = 'right';
-    ctx.fillText('ج.م', cx + 150, cy + 78);
+    /* بدون علامة ج.م */
     ctx.direction = 'ltr';
     ctx.strokeStyle = '#bbb'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(cx + 12, cy + 98); ctx.lineTo(cx + SHELF_CARD_W - 12, cy + 98); ctx.stroke();
-    ctx.fillStyle = '#111'; ctx.textAlign = 'right';
+    ctx.fillStyle = '#111'; ctx.textAlign = 'center';
     let px = 34;
     ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
     while (px > 16 && ctx.measureText(item.name).width > SHELF_CARD_W - 20) {
       px -= 2; ctx.font = '900 ' + px + 'px Tahoma, Arial, sans-serif';
     }
-    ctx.fillText(item.name, cx + SHELF_CARD_W - 12, cy + 132);
+    ctx.fillText(item.name, cx + SHELF_CARD_W / 2, cy + 140);
     if (item.sub) {
       ctx.fillStyle = '#777'; ctx.font = '24px Tahoma, Arial, sans-serif';
-      ctx.fillText(item.sub, cx + SHELF_CARD_W - 12, cy + 172);
+      ctx.fillText(item.sub, cx + SHELF_CARD_W / 2, cy + 178);
     }
   });
 }
