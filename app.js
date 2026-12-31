@@ -1859,7 +1859,7 @@ async function drawLabelsGrid(ctx, items, x, y, w, h) {
     ctx.strokeRect(cx, cy, SHELF_CARD_W, SHELF_CARD_H); ctx.setLineDash([]);
     if (logoOk) {
       const ratio = labelLogo.naturalWidth / labelLogo.naturalHeight || 2.2;
-      const lw = 118, lh = lw / ratio;
+      const lw = 142, lh = lw / ratio;
       ctx.save();
       if (page().color === 'bw') ctx.filter = 'grayscale(1)';
       ctx.drawImage(labelLogo, cx + 10, cy + 8, lw, lh);
@@ -1868,11 +1868,13 @@ async function drawLabelsGrid(ctx, items, x, y, w, h) {
     ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
     ctx.font = '900 64px Tahoma, Arial, sans-serif';
-    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W - 34, cy + 52);
+    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W - 56, cy + 52);
     ctx.font = '900 26px Tahoma, Arial, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('.00', cx + SHELF_CARD_W - 30, cy + 30);
+    ctx.fillText('.00', cx + SHELF_CARD_W - 52, cy + 30);
     ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
-    ctx.fillText('ج.م', cx + 128, cy + 78);
+    ctx.direction = 'rtl'; ctx.textAlign = 'right';
+    ctx.fillText('ج.م', cx + 150, cy + 78);
+    ctx.direction = 'ltr';
     ctx.strokeStyle = '#bbb'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(cx + 12, cy + 98); ctx.lineTo(cx + SHELF_CARD_W - 12, cy + 98); ctx.stroke();
     ctx.fillStyle = '#111'; ctx.textAlign = 'right';
