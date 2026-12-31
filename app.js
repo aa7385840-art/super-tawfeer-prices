@@ -1868,9 +1868,12 @@ async function drawLabelsGrid(ctx, items, x, y, w, h) {
     ctx.fillStyle = '#111'; ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     ctx.font = '900 64px Tahoma, Arial, sans-serif';
-    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W / 2 + 18, cy + 52);
+    ctx.fillStyle = '#fff'; /* أبيض ورا الرقم */
+    ctx.fillRect(cx + SHELF_CARD_W / 2 + 2, cy + 12, SHELF_CARD_W / 2 - 14, 80);
+    ctx.fillStyle = '#111';
+    ctx.fillText(formatPrice(item.price), cx + SHELF_CARD_W / 2 + 30, cy + 52);
     ctx.font = '900 26px Tahoma, Arial, sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText('.00', cx + SHELF_CARD_W / 2 + 18 + ctx.measureText(formatPrice(item.price)).width / 2 + 4, cy + 30);
+    ctx.fillText('.00', cx + SHELF_CARD_W / 2 + 30 + ctx.measureText(formatPrice(item.price)).width / 2 + 4, cy + 30);
     ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
     ctx.direction = 'rtl'; ctx.textAlign = 'right';
     /* بدون علامة ج.م */
